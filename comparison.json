@@ -1,0 +1,20 @@
+{
+  "cases": 10,
+  "first_line": 8,
+  "full_excerpt": 10,
+  "changes": [
+    {
+      "url": "https://www.find-tender.service.gov.uk/Notice/030509-2025/PDF#page=3",
+      "field": "deadline",
+      "before": null,
+      "after": "8 July 2025"
+    },
+    {
+      "url": "https://www.find-tender.service.gov.uk/Notice/039272-2025/PDF#page=3",
+      "field": "budget",
+      "before": null,
+      "after": "£15,000,000"
+    }
+  ],
+  "regressions": 0
+}

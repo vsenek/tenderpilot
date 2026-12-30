@@ -1,0 +1,72 @@
+[
+  {
+    "title": "Provision of Creative Works, Content Development, and Translation Services",
+    "url": "https://www.ungm.org/Public/Notice/316534",
+    "text": "Deadline on: 15-Nov-2026 06:00 (GMT -4.00)",
+    "field": "deadline",
+    "expected": "15-Nov-2026"
+  },
+  {
+    "title": "Establishment of a Long-Term Arrangement (LTA) for the provision of translation services.",
+    "url": "https://www.ungm.org/Public/Notice/309143",
+    "text": "Deadline on: 20-Aug-2026 23:00 (GMT 4.30)",
+    "field": "deadline",
+    "expected": "20-Aug-2026"
+  },
+  {
+    "title": "RFP-2025-03 Translation Services for UNAIDS Secretariat.",
+    "url": "https://www.ungm.org/Public/Notice/259005",
+    "text": "Deadline on: 01-Apr-2025 23:59 (GMT 1.00)",
+    "field": "deadline",
+    "expected": "01-Apr-2025"
+  },
+  {
+    "title": "LTA for Interpretation, Translation, and Related Equipment Services",
+    "url": "https://www.ungm.org/Public/Notice/325790",
+    "text": "Deadline on: 13-Jan-2027 07:47 (GMT -5.00)",
+    "field": "deadline",
+    "expected": "13-Jan-2027"
+  },
+  {
+    "title": "Establishment of the Blanket Purchase Agreement (BPA) for in person Interpretation and translation Services for UNOPS projects",
+    "url": "https://www.ungm.org/Public/Notice/297175",
+    "text": "Deadline on: 30-Apr-2026 16:00",
+    "field": "deadline",
+    "expected": "30-Apr-2026"
+  },
+  {
+    "title": "Provision of Arabic Translation Services",
+    "url": "https://www.ungm.org/Public/Notice/303451",
+    "text": "Deadline on: 22-Jul-2026 23:59 (GMT -4.00)",
+    "field": "deadline",
+    "expected": "22-Jul-2026"
+  },
+  {
+    "title": "Local company to provide translation services",
+    "url": "https://www.ungm.org/Public/Notice/315668",
+    "text": "Deadline on: 02-Oct-2026 05:00 (GMT -4.00)",
+    "field": "deadline",
+    "expected": "02-Oct-2026"
+  },
+  {
+    "title": "STREAM Programme translation work",
+    "url": "https://www.ungm.org/Public/Notice/305793",
+    "text": "To translate documents up to 165,000 words.",
+    "field": "words",
+    "expected": "165,000"
+  },
+  {
+    "title": "GMC2211 Welsh Language Translation Services",
+    "url": "https://www.find-tender.service.gov.uk/Notice/030509-2025/PDF#page=3",
+    "text": "Tender submission deadline\n\n8 July 2025, 12:00pm",
+    "field": "deadline",
+    "expected": "8 July 2025"
+  },
+  {
+    "title": "TLS II • Lot 1 estimated value",
+    "url": "https://www.find-tender.service.gov.uk/Notice/039272-2025/PDF#page=3",
+    "text": "Lot value (estimated)\n\n- £15,000,000 excluding VAT",
+    "field": "budget",
+    "expected": "£15,000,000"
+  }
+]
