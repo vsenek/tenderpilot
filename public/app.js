@@ -50,6 +50,7 @@ function euroBudget(value){
 }
 function render(review){
   current=review;
+  if(typeof workspace!=='undefined')workspace.onReview(review);
   const source=sources.get(review.id);
   put('kind',(source===sample?'Fictional example':'Translation tender')+' · '+review.mode);
   put('name',source===sample?'Technical manual · EN to DE':'Tender review');
@@ -73,6 +74,7 @@ function render(review){
   el('feedback').hidden=review.mode==='Browser rules';
   put('question','Was this review useful?');
   el('yes').hidden=el('no').hidden=false;
+  if(typeof workspace!=='undefined')workspace.applyProfile();
   calculate();
 }
 function euros(cents){return (cents/100).toLocaleString('en-IE',{style:'currency',currency:'EUR'})}
@@ -81,7 +83,7 @@ function calculate(){
   el('results').hidden=!valid;
   put('invalid',valid?'':'Check all fields and enter missing values in EUR.');
   put('verdict',current.decision);
-  if(!valid) return;
+  if(!valid){scenario=null;return;}
   const inputs=Object.fromEntries(Array.from(el('planner').elements,input=>[input.id,input.valueAsNumber]));
   const price=Math.round(inputs.price*100);
   const costs=Math.round(inputs.words*Math.round(inputs.rate*1000)/10)+Math.round(inputs.fixed*100);
@@ -108,6 +110,7 @@ function calculate(){
     put('verdict',action);
   }
   scenario.recommendation=el('verdict').textContent;
+  if(typeof workspace!=='undefined') note+=workspace.cashNote(gap);
   put('advice',note);
   el('apply').hidden=price>=minimum || minimum>1e11;
   put('ledger','');
@@ -131,7 +134,7 @@ function edit(text){
   el('upload').value='';
   el('source').focus();
 }
-el('new').onclick=()=>edit('');
+el('new').onclick=()=>{edit('');el('editor').scrollIntoView({block:'nearest'})};
 el('sample').onclick=()=>edit(sample);
 el('edit').onclick=()=>edit(sources.get(current.id));
 el('cancel').onclick=()=>{el('editor').hidden=true};
@@ -208,5 +211,6 @@ const example=local(sample);
 sources.set(example.id,sample);
 render(example);
 connect(false);
-if(location.protocol.startsWith('http')) api('history').then(data=>connect(Array.isArray(data))).catch(()=>connect(false));
+if(location.protocol.startsWith('http') && !location.hostname.endsWith('github.io') && !location.hostname.endsWith('chatgpt.site')) api('history').then(data=>connect(Array.isArray(data))).catch(()=>connect(false));
+
 

@@ -1,20 +1,31 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TenderPilot · Translation bid review</title>
+<title>TenderPilot · Agency workspace</title>
 <link rel="stylesheet" href="styles.css">
 <script defer src="app.js"></script>
-</head>
-<body>
+<script defer src="radar.js"></script>
+</head><body>
 <header><nav>
-  <div class="brand"><i aria-hidden="true"></i>TenderPilot</div>
-  <span id="mode">Checking connection…</span>
-  <button id="history">History</button>
-  <button class="primary" id="new">New review</button>
+<a class="brand" href="#radar"><i aria-hidden="true"></i>TenderPilot</a>
+<div class="tabs"><a href="#radar">Tender radar</a><a href="#review">Bid review</a><a href="#case">Product case</a></div>
+<button id="profile">Agency profile</button>
 </nav></header>
 <main>
+<div class="kicker" id="agency"></div>
+<div id="radarView">
+<div class="row wrap heading"><div><h1>Tender radar</h1></div><button class="primary" id="refresh">Refresh TED</button></div>
+<p id="feed" role="status"></p>
+<div id="totals"></div>
+<div class="filters"><select aria-label="Filter results" id="filter"><option value="eligible">Potential matches</option><option value="exact">Language matches</option><option value="good">Meets target</option><option value="missing">Missing terms</option><option value="blocked">Excluded</option><option value="mine">My documents</option><option value="all">All notices</option></select>
+<input type="search" id="search" aria-label="Search" placeholder="Search buyers or titles">
+<button id="examples">Try sample bids</button></div>
+<p class="note" id="basis"></p><div id="board"></div>
+</div>
+<div id="reviewView" hidden>
+<div class="row wrap toolbar"><span id="mode"></span><button id="history">History</button><button class="primary" id="new">New review</button></div>
+
 <section id="editor" hidden>
   <div class="row"><h2>Review a tender</h2><button id="cancel">Close</button></div>
   <p id="privacy"></p>
@@ -28,7 +39,7 @@
 <div>
 <section class="summary">
   <div class="row"><h2>Bid review</h2><span id="verdict"></span></div>
-  <ul id="risks"></ul>
+  <ul id="risks"></ul><button id="pin">Add to radar</button>
   <div class="row wrap" id="feedback"><span id="question">Was this review useful?</span><button id="yes">Yes</button><button id="no">No</button></div>
 </section>
 <section>
@@ -64,7 +75,35 @@
 </section>
 </div>
 </div>
-<p><a href="case.html">Read the product case</a></p></main>
+</div>
+<div id="caseView" hidden><article>
+<small>TenderPilot / Product case · Pre-pilot</small>
+<h1>Can a translation agency afford to win this tender?</h1>
+<p>I built TenderPilot with coding agents to test a specific pricing decision. An agency may have enough translators to deliver a job and still lack the cash to pay them before the buyer settles the invoice.</p>
+<section><p><strong>Try the fictional manual tender.</strong> The buyer offers €9,600. At €7,300 in costs, a 25% margin requires €9,733.34. The quote exceeds the budget by €133.34.</p><p>Change fixed costs from €500 to €400. The margin now reaches 25%, but the agency needs €7,200 between days 15 and 60. Set the advance to 75% to close the gap. The buyer would have to agree to that term.</p></section>
+<h2>What I chose to automate</h2>
+<p>The server locates six contract terms and shows the original wording. An optional model can propose passages. Code checks each quote against the source, flags conflicting amounts and calculates cash flows in cents. Eligibility and the final bid stay with the estimator.</p>
+<h2>Where extraction failed</h2>
+<p>Two UK notices put the answer below its label. Using the full excerpt recovered both misses, taking the rules from 8 to 10 matches on 10 labeled excerpts. Eight checks concern dates, one checks word count and one checks lot value. This development set leaves full-document performance and live model accuracy open.</p>
+<h2>What would change the product decision</h2>
+<p>Ask five estimators to price comparable jobs with their spreadsheets and this tool. Measure time to a correct decision and missed exclusions. Investigate any decision-changing error before expanding. Look for an estimator who returns with a second job within a week. No pilot outcomes yet.</p>
+</article></div>
+<footer>Agency settings and estimates stay in this browser. Radar deadlines use UTC.</footer>
+</main>
+<dialog id="settings"><form id="form"><h2>Agency profile</h2>
+<p>Enter the language directions and costs your team can deliver. Replace the example rates before quoting.</p>
+<label>Agency name<input name="name" required maxlength="70"></label>
+<label>Language pairs · ISO codes, comma separated<input name="pairs" required placeholder="EN-AR, EN-FR, FR-EN" pattern="[A-Za-z]{2}-[A-Za-z]{2}(, *[A-Za-z]{2}-[A-Za-z]{2})*"></label>
+<label>Business type<select name="kind"><option value="company">Agency</option><option value="individual">Individual</option></select></label>
+<label>Services<select name="service"><option value="translation">Written translation</option><option value="both">Translation and interpreting</option></select></label>
+<label>Cost per word (€)<input name="rate" type="number" step=".001" min=".001" max="10" required></label>
+<label>Standard quote (€/word)<input name="sell" type="number" step=".001" min=".001" max="10" required></label>
+<label>Fixed cost per bid (€)<input name="fixed" type="number" min="0" max="1000000" step=".01" required></label>
+<label>Target margin (%)<input name="target" type="number" min="0" max="99" required></label>
+<label>Max words per job<input name="capacity" type="number" min="1" max="100000000" required></label>
+<label>Available cash (€)<input name="cash" type="number" min="0" max="100000000" required></label>
+<label>Pay suppliers on day<input name="pay" type="number" min="0" max="365" required></label>
+<div><button type="button" id="cancelProfile">Cancel</button> <button class="primary">Save and match</button></div>
+</form></dialog>
 <dialog id="drawer"><div class="row"><h2>Review history</h2><button id="close">Close</button></div><p id="storage"></p><div id="items"></div></dialog>
-</body>
-</html>
+</body></html>
