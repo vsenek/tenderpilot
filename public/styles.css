@@ -86,10 +86,11 @@ select{font:inherit;background:white;border:1px solid #cdd5e2;padding:10px 12px;
 .filters input[type=search]{flex:1;min-width:170px;margin:0}
 #board details{padding:0;background:white;overflow:hidden;border:1px solid var(--line);border-radius:14px;margin:12px 0}
 #board .updated{border-color:var(--accent);box-shadow:0 0 0 2px #dce1ff}
-#board summary{display:grid;align-items:center;gap:16px;grid-template-columns:2fr 1fr 1fr auto;padding:20px 24px;list-style:none}
+#board summary{display:grid;align-items:center;gap:16px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;padding:20px 24px;list-style:none}
 #board summary:hover{background:#fafbff}
 #board summary:after{content:'+';font-size:1.4rem}
 #board details[open] summary:after{content:'−'}
+#board summary div{min-width:0;overflow-wrap:anywhere}
 #board summary strong{margin:4px 0}
 #board small{font-size:.79rem;letter-spacing:.06em;text-transform:uppercase;font-weight:650}
 #board summary span{display:block;overflow-wrap:anywhere;margin-top:3px}
@@ -108,5 +109,15 @@ select{font:inherit;background:white;border:1px solid #cdd5e2;padding:10px 12px;
 #board summary div:first-child{grid-column:1/-1}
 #board summary:after{display:none}
 #board .body{padding:14px}
-.filters>*{flex-grow:1}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.filters input[type=search]{grid-column:1/-1;grid-row:2;min-width:0}
+.filters select{width:100%;min-width:0}
+#totals{padding:16px;gap:12px}
+#board summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){
+.tabs a{font-size:.77rem;padding-inline:3px}
+.filters select,.filters button{font-size:.82rem;padding-inline:6px}
+#profile{font-size:.8rem}
+.brand{font-size:18px}
 }
