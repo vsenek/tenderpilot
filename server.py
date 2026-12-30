@@ -115,7 +115,7 @@ def application(env, start_response):
                     raise ValueError("Invalid input.")
             owner = hashlib.sha256(token.encode()).hexdigest()
             data = json.dumps(api(path, method, owner, body)).encode()
-        elif path in ("/", "/index.html", "/styles.css", "/app.js", "/evals.json", "/case.html"):
+        elif path in ("/", "/index.html", "/styles.css", "/app.js", "/radar.js", "/review.html", "/evals.json", "/case.html"):
             file = ROOT / "public" / (path[1:] or "index.html")
             data = file.read_bytes()
             mime = mimetypes.guess_type(file.name)[0] or "text/plain"

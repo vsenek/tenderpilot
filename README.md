@@ -1,8 +1,11 @@
 # TenderPilot | Translation bid review
 
-[Try the browser demo](https://vsenek.github.io/tenderpilot/) · [Read the product case](public/case.html)
+[Open TenderPilot](https://tenderpilot-agency-radar.courteoushymn8.chatgpt.site/) · [GitHub Pages](https://vsenek.github.io/tenderpilot/) · [Product case](https://vsenek.github.io/tenderpilot/public/#case)
 
 A small translation agency can use TenderPilot to read a public notice, inspect the evidence behind each term and price the job against payment timing. This is a pre-pilot build. No customer adoption or savings have been measured.
+
+## Agency workspace
+Set language directions, costs and capacity under Agency profile. Expand a tender and choose Open bid review. Edit the quote and save it back to the same radar card. New reviews can also be added to My documents. The profile, estimates and imported review excerpts stay in local storage on the current origin. The hosted radar queries TED and includes eight dated UNGM notices. GitHub Pages runs the bundled notices offline. The Python server supports document parsing. Run node checks.cjs to verify matching and pricing. Run node build.mjs to bundle the hosted worker.
 
 ## Try it
 Open public/index.html in a browser for the standalone version. Use New review to paste a notice. Browser mode supports plain text or TXT, one term per line. It uses simple rules, keeps history in memory and leaves date checks to the reviewer.
