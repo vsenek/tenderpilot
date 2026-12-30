@@ -1,0 +1,26 @@
+# TenderPilot | Translation bid review
+
+[Try the browser demo](https://vsenek.github.io/tenderpilot/) · [Read the product case](public/case.html)
+
+A small translation agency can use TenderPilot to read a public notice, inspect the evidence behind each term and price the job against payment timing. This is a pre-pilot build. No customer adoption or savings have been measured.
+
+## Try it
+Open public/index.html in a browser for the standalone version. Use New review to paste a notice. Browser mode supports plain text or TXT, one term per line. It uses simple rules, keeps history in memory and leaves date checks to the reviewer.
+
+For the server version run python3 server.py from this directory and open http://127.0.0.1:8080. Python 3.10+ handles TXT and DOCX. For text PDFs install dependencies with python3 -m pip install -r requirements.txt. Scanned documents need OCR outside the app. Maximum upload is 4 MiB, maximum extracted length is 80,000 characters. For a private hosted pilot use gunicorn --timeout 60 server:application behind authenticated HTTPS with a persistent writable PILOT_DB path and request limits. Run the public demo as static files from public/ without credentials.
+
+## Reproducible walkthrough
+The fictional buyer offers €9,600 for 80,000 words. At €0.085 per word plus €500 fixed, cost is €7,300 and profit is €2,300. To reach a 25% margin the agency needs €9,733.34, which exceeds budget by €133.34. Keeping the original quote and reducing fixed costs to €400 reaches the target. An advance of 75% then covers €7,200 of costs before settlement. Verify the ISO requirement separately.
+
+## Design choices
+The server uses a clause finder, a literal evidence check and a decision rule. An expired submission date blocks a bid. Conflicting numeric clauses stay unresolved. Review the original text for time zones, revisions, lots, payment triggers and penalties. The planner uses integer cents and nets same-day flows. It assumes EUR, excludes VAT and treats the buyer's stated amount as a planning limit. Estimated values may not be binding caps.
+
+Set PILOT_AI=1 and OPENAI_API_KEY on a private server to enable optional OpenAI extraction. OPENAI_MODEL selects the model. This sends tender text to OpenAI. The example runs in browser mode until resubmitted. The model proposes source passages. Code rejects non-verbatim evidence and computes the figures. Literal matching cannot verify meaning. API failures fall back to rules. Live model calls and PDF parsing still need environment testing.
+
+POST /api/analyze accepts JSON with text or filename and base64. GET /api/history returns the 25 most recent reviews for the browser cookie. POST /api/feedback accepts id and useful (boolean). SQLite retains results including quoted evidence until the operator removes the database. Raw uploads are discarded. The cookie scopes history to a browser and expires in 30 days. Use only public or redacted documents. Run python3 metrics.py after reviews to see counts. Repeat browser cookies can include retries or sample runs.
+
+## Verification
+Run node smoke.cjs, python3 -m unittest -v, python3 evaluate.py and python3 experiment.py. The excerpt set is development data, eight submission dates, one volume and one lot estimate. Each check requires a matching field and a literal supporting excerpt. Seven dates share UNGM formatting. The experiment compares first-line input to full excerpts using the same rules. See comparison.json and evals.json. Inspired by https://github.com/google-research/harness2, this controlled comparison uses labeled examples. It does not run Google's recursive optimizer. Keep failed examples for regression checks and test on unseen full documents before claiming accuracy.
+
+## Pilot
+Recruit five independent estimators. Ask each for a completed public tender and the price they could accept. Alternate the order of spreadsheet and TenderPilot across equivalent briefs. Record minutes to a defensible decision, unsupported terms and disagreements with the actual bid. Stop if a missed exclusion changes a decision. Check whether anyone brings a second distinct job within seven days. The pilot has not started.
