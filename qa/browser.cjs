@@ -37,6 +37,17 @@ async function run(browser,width){
        if(r.left< -1||r.right>w+1||e.scrollWidth>e.clientWidth+1)bad.push(e.id||e.tagName);
      }
      const panel=document.querySelector('dialog[open]')||document;
+     if(panel.id==='settings'){
+       for(const action of panel.querySelectorAll('button')){
+         const r=action.getBoundingClientRect();
+         if(r.bottom>innerHeight||r.top<0||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==action)bad.push('profile action');
+       }
+       for(const select of panel.querySelectorAll('select')){
+         const ctx=document.createElement('canvas').getContext('2d'),css=getComputedStyle(select);
+         ctx.font=css.fontSize+' '+css.fontFamily;
+         if(ctx.measureText(select.selectedOptions[0].textContent).width+parseFloat(css.paddingLeft)+24>select.clientWidth)bad.push('clipped '+select.name);
+       }
+     }
      const controls=[...panel.querySelectorAll('button,.tabs a,input,select')].map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);
      controls.forEach((a,i)=>{for(const b of controls.slice(i+1))
        if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)bad.push('overlap');

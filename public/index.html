@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TenderPilot · Agency workspace</title>
-<link rel="stylesheet" href="styles.css?v=46ae7ef3fc">
+<link rel="stylesheet" href="styles.css?v=ae4e7d1318">
 <script defer src="app.js?v=bd9f652d72"></script>
 <script defer src="radar.js?v=f3b6c9c3e6"></script>
 </head><body>
@@ -91,7 +91,7 @@
 </article></div>
 <footer>Agency settings and estimates stay in this browser. Radar deadlines use UTC.</footer>
 </main>
-<dialog id="settings"><form id="form"><h2>Agency profile</h2>
+<dialog id="settings"><form id="form"><section class="profileFields"><h2>Agency profile</h2>
 <p>Enter the language directions and costs your team can deliver. Replace the example rates before quoting.</p>
 <label>Agency name<input name="name" required maxlength="70"></label>
 <label>Language pairs · ISO codes, comma separated<input name="pairs" required placeholder="EN-AR, EN-FR, FR-EN" pattern="[A-Za-z]{2}-[A-Za-z]{2}(, *[A-Za-z]{2}-[A-Za-z]{2})*"></label>
@@ -104,7 +104,7 @@
 <label>Max words per job<input name="capacity" type="number" min="1" max="100000000" required></label>
 <label>Available cash (€)<input name="cash" type="number" min="0" max="100000000" step=".01"></label>
 <label>Pay suppliers on day<input name="pay" type="number" min="0" max="365" required></label>
-<div><button type="button" id="cancelProfile">Cancel</button> <button class="primary">Save and match</button></div>
+</section><div><button type="button" id="cancelProfile">Cancel</button> <button class="primary">Save and match</button></div>
 </form></dialog>
 <dialog id="drawer"><div class="row"><h2>Review history</h2><button id="close">Close</button></div><p id="storage"></p><div id="items"></div></dialog>
 </body></html>
