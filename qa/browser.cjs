@@ -68,7 +68,18 @@ async function run(browser,width){
  await p.getByRole('button',{name:'Open bid review'}).click();await state('review');
  assert.equal(await $('#price').inputValue(),'12000');
  assert.match(await $('#profit').innerText(),/4,700.00/);assert.match(await $('#gap').innerText(),/3,700.00/);
+ const checkExport=async (advance,gap)=>{
+   const [file]=await Promise.all([p.waitForEvent('download'),click('#download')]);
+   const {scenario:s}=JSON.parse(fs.readFileSync(await file.path()));
+   assert.equal(s.inputs.advance,advance);
+   assert.equal(s.price,1200000);
+   assert.equal(s.costs,730000);
+   assert.equal(s.price-s.costs,470000);
+   assert.equal(s.gap,gap);
+ };
+ await checkExport(30,370000);
  await shot('review');await $('#advance').fill('75');assert.equal(await $('#gap').innerText(),'€0.00');
+ await checkExport(75,0);
  await switchTo('ru');assert.equal(await $('#advance').inputValue(),'75');
  assert.equal(await $('#gap').innerText(),'€0.00');await state('review');await switchTo('en');
  await click('#pin');await state('radar');await $('#board [data-notice=demo0] summary').click();
