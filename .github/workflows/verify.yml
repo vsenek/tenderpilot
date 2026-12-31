@@ -60,5 +60,7 @@ jobs:
       - name: Browser with actual Python server and synthetic files
         if: always()
         run: python browser_check.py
+      - name: Check every profile option and pinned actions in both languages
+        run: node qa/profile.cjs
       - name: Build pilot image
         run: docker build -t tenderpilot:check .
