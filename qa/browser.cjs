@@ -82,11 +82,11 @@ async function run(browser,width){
  await $('#board summary').press('Enter');await shot('card');await switchTo('ru');await shot('ru-card',false);await switchTo('en');
  await p.getByRole('button',{name:'Open bid review'}).click();await state('review');
  assert.equal(await $('#price').inputValue(),'12000');
- assert.match(await $('#profit').innerText(),/4,700.00/);assert.match(await $('#gap').innerText(),/3,700.00/);
+ assert.equal(await $('#profit').innerText(),'€4,700.00');assert.equal(await $('#gap').innerText(),'€3,700.00');
  const checkExport=async (advance,gap)=>{
    const [file]=await Promise.all([p.waitForEvent('download'),click('#download')]);
    const {scenario:s}=JSON.parse(fs.readFileSync(await file.path()));
-   assert.match(await $('#profit').innerText(),/4,700.00/);
+   assert.equal(await $('#profit').innerText(),'€4,700.00');
    assert.equal(s.inputs.advance,advance);
    assert.equal(s.price,1200000);
    assert.equal(s.costs,730000);
@@ -108,7 +108,11 @@ async function run(browser,width){
  await $('#advance').fill('75');assert.equal(await $('#verdict').innerText(),'Review eligibility');
  const [dl]=await Promise.all([p.waitForEvent('download'),click('#download')]);
  assert.equal(JSON.parse(fs.readFileSync(await dl.path())).scenario.gap,0);
- await click('#history');assert(await $('#items button').count()>0);await click('#close');
+ await click('#history');assert(await $('#items button').count()>0);
+ await shot('en-history',false);await click('#close');
+ await switchTo('ru');await click('#history');
+ assert.match(await $('#storage').innerText(),/сохраните его в тендерах/);
+ await shot('ru-history',false);await click('#close');
  await ctx.close();assert.deepEqual(errors,[]);
  console.log(width+' PASS');
 }
