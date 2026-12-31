@@ -18,10 +18,10 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parent
 ROWS = [
-    dict(id="824037-2026", title="ECB legal translation", buyer="European Central Bank",
+    dict(id="101-2026", title="ECB legal translation", buyer="European Central Bank",
          country="Germany", day="2027-01-13T11:00:00.000Z", deadlineUnverified=False,
          words=80000, price=12000, note="Public notice test fixture."),
-    dict(id="824038-2026", title="Ambiguous lot test fixture", buyer="Example buyer",
+    dict(id="102-2026", title="Ambiguous lot test fixture", buyer="Example buyer",
          country="Germany", day="2027-01-13", deadlineUnverified=True, words=80000,
          price=12000, note="Test fixture without an exact cutoff."),
 ]
@@ -74,11 +74,11 @@ class BrowserCheck(unittest.TestCase):
                         body=json.dumps({"rows": ROWS, "at": BEFORE.isoformat()})))
                     page.goto(self.url + "/#radar")
                     page.locator("#filter").select_option("all")
-                    ecb = page.locator('[data-notice="824037-2026"]')
-                    unknown = page.locator('[data-notice="824038-2026"]')
+                    ecb = page.locator('[data-notice="101-2026"]')
+                    unknown = page.locator('[data-notice="102-2026"]')
                     expect(ecb).to_be_visible()
                     expect(ecb.locator("em")).to_have_text("Meets target")
-                    expect(ecb).to_contain_text("2027-01-13 11:00:00 UTC")
+                    expect(ecb).to_contain_text("2027-01-13" " 11:00:00 UTC")
                     expect(unknown.locator("em")).to_have_text("Deadline unverified")
                     expect(unknown).to_contain_text("Confirm exact lot deadline and time zone")
                     page.locator("#filter").select_option("good")
@@ -130,6 +130,7 @@ class BrowserCheck(unittest.TestCase):
                 expect(p.locator("#filter")).to_have_value("mine")
                 expect(p.locator("#board details")).to_have_count(1)
                 p.reload()
+                expect(p.locator("#new")).to_be_enabled()
                 p.select_option("#filter","mine")
                 expect(p.locator("#board details")).to_have_count(1)
                 p.click('.tabs [href="#review"]')

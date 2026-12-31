@@ -61,7 +61,7 @@ async function run(browser,width){
  await click('#examples');assert.equal(await $('#board details').count(),3);
  await $('#search').fill('zz_no_hit');
  await switchTo('ru');assert.equal(await $('#search').inputValue(),'zz_no_hit');
- assert.match(await $('#board').innerText(),/Нет подходящих тендеров/);await switchTo('en');assert.equal(await $('#board details').count(),0);
+ assert.match(await $('#board').innerText(),/Ничего не найдено\. Проверьте фильтры/);await switchTo('en');assert.equal(await $('#board details').count(),0);
  await $('#search').fill('');await $('#filter').selectOption('good');
  assert.equal(await $('#board details').count(),1);
  await $('#board summary').press('Enter');await shot('card');
