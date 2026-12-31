@@ -43,6 +43,11 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright@1.62.0
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Test hosted radar, sample and multi-document import
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund pdfjs-dist@5.6.205
+          PILOT_PARSERS=1 node build.mjs
+          python qa/hosted.py
       - name: Diagnose isolated scenario
         run: |
           mkdir "$RUNNER_TEMP/diagnostics"
