@@ -5,7 +5,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const types={'index.html':'text/html','app.js':'text/javascript','radar.js':'text/javascript','styles.css':'text/css'};
 (async()=>{
-  const browser=await chromium.launch({chromiumSandbox:true});
+  const choices=['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/opt/google/chrome/chrome','/usr/lib/chromium/chromium',chromium.executablePath()];
+  const executablePath=choices.find(file=>{try{fs.accessSync(file,fs.constants.X_OK);return fs.statSync(file).isFile()}catch{return false}});
+  if(!executablePath)throw Error('BROWSER_NOT_FOUND');
+  const browser=await chromium.launch({executablePath,chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
   try {
     for(const width of [360,390,768,1024,1440]){
       const p=await browser.newPage({viewport:{width,height:700},offline:true,serviceWorkers:'block'});
