@@ -42,7 +42,13 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright@1.62.0
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Diagnose isolated scenario
+        run: |
+          mkdir "$RUNNER_TEMP/diagnostics"
+          node qa/browser.cjs "$RUNNER_TEMP/diagnostics"
+
       - name: Isolated browser evidence
+        if: always()
         run: python tools/pilot_flow/session.py check "$RUNNER_TEMP/evidence"
       - uses: actions/upload-artifact@v4
         if: always()

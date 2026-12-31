@@ -94,4 +94,4 @@ async function run(browser,width){
  if(!executablePath)throw Error('BROWSER_NOT_FOUND');
  const b=await chromium.launch({executablePath,chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
  try{for(const width of [360,390,768,1440])await run(b,width)}finally{await b.close()}
-})().catch(e=>{console.error(e.message.includes('SIGABRT')?'SIGABRT':e.message.split('\n')[0].slice(0,120));process.exitCode=1});
+})().catch(e=>{console.error(e.message.includes('SIGABRT')?'SIGABRT':e.stack.slice(0,900));process.exitCode=1});
