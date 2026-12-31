@@ -15,6 +15,8 @@ elements.planner.elements = ['price','words','rate','fixed','target','advance','
 const document = {getElementById:id=>elements[id],createElement:()=>element('')};
 const context = vm.createContext({document,location:{protocol:'file:'}});
 vm.runInContext(fs.readFileSync('public/app.js','utf8'),context);
+context.module={exports:{}};vm.runInContext(fs.readFileSync('public/radar.js','utf8'),context);
+vm.runInContext('render(example)', context);
 function check(costs,gap,minimum,action){
   const scenario = vm.runInContext('scenario',context);
   assert.deepEqual([scenario.costs,scenario.gap,scenario.minimum,scenario.recommendation],[costs,gap,minimum,action]);

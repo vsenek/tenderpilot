@@ -1,32 +1,58 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks]
+    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    env:
+      PILOT_AI: '0'
+      PILOT_TED: '0'
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/tenderpilot-browsers
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: |
+      - name: Build and verify
+        run: |
+          python -m pip install -r requirements.txt
           node checks.cjs
           node smoke.cjs
           node deadline-tests.mjs
+          node pricing-regression.cjs
           node build.mjs
-          python -m pip install -r requirements.txt
           python -m unittest -v
+          python -B -m unittest discover -s tools/pilot_flow
           python evaluate.py
           python experiment.py
-      - run: |
+          python outreach_preview.py "$RUNNER_TEMP/preview"
+      - name: Install browser test dependencies
+        run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
-      - run: python browser_check.py
+          npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright@1.62.0
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Isolated browser evidence
+        run: python tools/pilot_flow/session.py check "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tenderpilot-checks
+          path: ${{ runner.temp }}/evidence
+          retention-days: 7
+          if-no-files-found: error
+      - name: Browser with actual Python server and synthetic files
+        if: always()
+        run: python browser_check.py
+      - name: Build pilot image
+        run: docker build -t tenderpilot:check .

@@ -109,6 +109,18 @@ Object.assign(ru,{
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
 "Loading…":"Загрузка…","Saved reviews · planner assumptions reset when reopened.":"При повторном открытии разбора настройки расчёта сбрасываются.","Browser reviews last until reload. Planner assumptions reset when reopened.":"Разборы хранятся до перезагрузки страницы. При повторном открытии настройки расчёта сбрасываются.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
 });
+Object.assign(ru,{
+  'Delete review':'Удалить разбор','Delete failed.':'Не удалось удалить разбор.',
+  'Choose TXT, PDF or DOCX.':'Выберите TXT, PDF или DOCX.',
+  'UNGM archive':'Архив UNGM','Cached TED':'Копия TED','TED unavailable':'TED недоступен',
+  'Archive only':'Только архив','Standard rate estimate':'Расчёт по стандартной ставке',
+  'Enter the advance explicitly (0 if none). Convert working days to calendar days.':'Укажите аванс (0, если его нет). Переведите рабочие дни в календарные.',
+  'New tender':'Новый тендер','No active results. Check filters, import a tender or try sample bids.':'Ничего не найдено. Проверьте фильтры, загрузите тендер или откройте примеры.',
+  'Cached TED results are separate from active notices.':'Копия TED доступна отдельно от текущих тендеров.',
+  'Saved on this device.':'Сохранено на этом устройстве.',
+  'Saving to radar stores excerpts and estimates in this browser.':'При сохранении в тендерах цитаты и расчёты останутся в этом браузере.',
+  'Deadline needs verification':'Требуется проверка срока','Available cash unknown':'Остаток средств неизвестен'
+});
 const messages = [
  [/^(.+) · (.+) · ([\d.]+)% target$/, '$1 · $2 · цель $3%'],
  [/^Unpriced work uses your €([\d.]+)\/word rate.*$/, 'Если объём известен, а цена нет, используем ставку $1 €/слово. Минимальный объём рассчитан для письменного перевода. Раскройте тендер, чтобы ввести свои данные.'],
@@ -200,14 +212,19 @@ const patterns={
   penalties:['Penalties',/((?:penalt|штраф|неустойк).*)/i],
   requirements:['Eligibility',/((?:requirement|eligibility|требован).*)/i]
 };
-let online=false,current,scenario;
+let online=false,current,scenario,workspaceId='';
 const historyItems=[], sources=new Map();
 function local(text){
   const risks=[], fields={};
   for(const [key,[label,pattern]] of Object.entries(patterns)){
     const lines=text.split(/\r?\n/).filter(line=>pattern.test(line));
     const evidence=lines.length===1 ? lines[0] : null;
-    const value=evidence ? evidence.match(pattern)[1].trim() : null;
+    let value=evidence ? evidence.match(pattern)[1].trim() : null;
+    // Do not fill the planner with the last number of a range or a second lot.
+    if(evidence&&['budget','words','payment_days'].includes(key)){
+      const amounts=evidence.match(/(?:\d{1,3}(?:[., '  ]\d{3})+|\d+)(?:[.,]\d{1,2})?/g)||[];
+      if(amounts.length!==1||!value.includes(amounts[0]))value=null;
+    }
     fields[key]={value,evidence};
     if(!value) risks.push('Confirm '+label.toLowerCase()+' in the original document.');
   }
@@ -215,10 +232,15 @@ function local(text){
   if(fields.penalties.value) risks.push('Confirm the penalty trigger and cap.');
   if(fields.requirements.value) risks.push('Verify eligibility before preparing the bid.');
   risks.push('Browser rules only. Check dates and terms against the full notice.');
-  return {id:'local-'+Date.now(),mode:'Browser rules',fields,risks,decision:'Review'};
+  return {id:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2),mode:'Browser rules',fields,risks,decision:'Review'};
 }
 async function api(path,body){
-  const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(response.ok&&(path==='history'||workspaceId&&online)){
+    const id=response.headers.get('X-Pilot-Workspace');
+    if(!/^[a-f0-9]{64}$/.test(id)||(workspaceId&&workspaceId!==id))throw Error('Reload to verify account.');
+    workspaceId=id;
+  }
   if(!response.ok) throw Error('Request failed ('+response.status+'). Check the file format and size.');
   if(path!=='feedback') return response.json();
 }
@@ -229,7 +251,7 @@ function connect(ok){
   el('upload').accept=ok?'.txt,.pdf,.docx':'.txt';
 }
 function euroBudget(value){
-  if(!value || !/€|EUR/i.test(value)) return '';
+  if(!value || !/^(?:(?:€|EUR|евро)\s*[\d., '  ]+|[\d., '  ]+\s*(?:€|EUR|евро))$/i.test(value)) return '';
   return Number(value.replace(/[^\d.,]/g,'').replace(/[.,](?=\d{3}(?:[.,]|$))/g,'').replace(',','.'))||'';
 }
 function render(review){
@@ -254,32 +276,27 @@ function render(review){
   }
   el('planner').reset();
   el('price').value=euroBudget(review.fields.budget.value);
-  el('words').value=String(review.fields.words.value||'').replace(/[ ,]/g,'');
-  el('collect').value=review.fields.payment_days.value||'';
+  const words=String(review.fields.words.value||'');
+  el('words').value=/^(?:\d+|\d{1,3}(?:[ .,']\d{3})+)$/.test(words)?words.replace(/\D/g,''):'';
+  const payment=review.fields.payment_days;
+  el('collect').value=/working|business|рабоч/i.test(payment.evidence)?'':payment.value??'';
+  el('advance').value=source===sample?'0':'';
   put('assumptions','Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.');
   el('feedback').hidden=review.mode==='Browser rules';
   put('question','Was this review useful?');
   el('yes').hidden=el('no').hidden=false;
-  if(typeof workspace!=='undefined')workspace.applyProfile();
+  if(typeof workspace!=='undefined'){workspace.applyProfile();workspace.restore(review)}
   calculate();
 }
 function euros(cents){return (cents/100).toLocaleString('en-IE',{style:'currency',currency:'EUR'})}
 function calculate(){
-  const valid=el('planner').checkValidity();
+  const inputs=Object.fromEntries(Array.from(el('planner').elements,input=>[input.id,input.valueAsNumber]));
+  const {price,cost:costs,floor:minimum,gap,ledger}=forecast(inputs,{...inputs,days:inputs.collect});
+  const valid=gap!==null&&minimum!==null&&el('planner').checkValidity();
   el('results').hidden=!valid;
   put('invalid',valid?'':'Check all fields and enter missing values in EUR.');
   put('verdict',current.decision);
   if(!valid){scenario=null;return;}
-  const inputs=Object.fromEntries(Array.from(el('planner').elements,input=>[input.id,input.valueAsNumber]));
-  const price=Math.round(inputs.price*100);
-  const costs=Math.round(inputs.words*Math.round(inputs.rate*1000)/10)+Math.round(inputs.fixed*100);
-  const minimum=Math.ceil(costs*1000/(1000-Math.round(inputs.target*10)));
-  const advance=Math.round(price*Math.round(inputs.advance*10)/1000);
-  const events=new Map([[0,advance]]);
-  for(const [day,net] of [[inputs.pay,-costs],[inputs.collect,price-advance]]) events.set(day,(events.get(day)||0)+net);
-  let balance=0;
-  const ledger=[...events].sort(([a],[b])=>a-b).map(([day,net])=>({day,balance:balance+=net}));
-  const gap=Math.max(0,...ledger.map(row=>-row.balance));
   scenario={inputs,price,costs,minimum,gap,ledger,units:'EUR inputs; calculated amounts in cents'};
   put('profit',euros(price-costs));
   put('margin',((price-costs)*100/price).toFixed(1)+'%');
@@ -334,6 +351,7 @@ el('run').onclick=async()=>{
   el('run').disabled=true;
   put('status','Reading tender…');
   try{
+    if(file&&!/\.(?:txt|pdf|docx)$/i.test(file.name))throw Error('Choose TXT, PDF or DOCX.');
     if(file && file.size>4*1024*1024) throw Error('Choose a file up to 4 MB.');
     if(file && /\.txt$/i.test(file.name)) text=(await file.text()).trim();
     if(text.length>80000) throw Error('Use up to 80,000 characters.');
@@ -374,12 +392,27 @@ el('history').onclick=async()=>{
   put('items','');
   put('storage','Loading…');
   try{
-    const reviews=online?await api('history'):historyItems;
+    const reviews=online?[...historyItems,...await api('history')]:historyItems;
     put('storage',online?'Saved reviews · planner assumptions reset when reopened.':'Browser reviews last until reload. Planner assumptions reset when reopened.');
     if(!reviews.length) put('items','No saved reviews yet.');
     for(const review of reviews){
       const button=add(el('items'),'button',[review.decision,review.fields.deadline.value,review.fields.budget.value,review.mode].filter(Boolean).join(' · '));
       button.onclick=()=>{render(review);el('drawer').close()};
+      const remove=add(el('items'),'button','Delete review');
+      remove.className='deleteReview';
+      remove.onclick=async()=>{
+        if(!confirm(i18n.lang==='ru'?'Удалить разбор из истории? Копия в тендерах сохранится.':'Delete from history? A pinned radar copy will remain.'))return;
+        remove.disabled=true;
+        try{
+          const index=historyItems.indexOf(review);
+          if(index>=0)historyItems.splice(index,1);
+          else await api('delete',{id:review.id});
+          sources.delete(review.id);
+          button.remove();remove.remove();
+          if(current.id===review.id)render(example);
+          if(!el('items').children.length)put('items','No saved reviews yet.');
+        }catch{remove.disabled=false;put('storage','Delete failed.')}
+      };
     }
   }catch{put('storage','Could not load history.')}
 };
@@ -397,8 +430,13 @@ for(const choice of ['yes','no']){
 }
 const example=local(sample);
 sources.set(example.id,sample);
-render(example);
-connect(false);
-if(location.protocol.startsWith('http') && !location.hostname.endsWith('github.io') && !location.hostname.endsWith('chatgpt.site')) api('history').then(data=>connect(Array.isArray(data))).catch(()=>connect(false));
-
-
+async function initialize(){
+  connect(false);
+  if(location.protocol.startsWith('http')&&!location.hostname.endsWith('github.io')&&!location.hostname.endsWith('chatgpt.site')){
+    try{connect(Array.isArray(await api('history')))}catch{connect(false)}
+  }
+  render(example);
+  window.workspace=startRadar();
+  calculate();
+  el('new').disabled=el('history').disabled=el('profile').disabled=false;
+}

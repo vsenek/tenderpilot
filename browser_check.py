@@ -1,5 +1,8 @@
 """Browser acceptance for the real radar UI, with deterministic public-style fixtures."""
 import json
+import io
+import zipfile
+from test_server import pdf
 import os
 import socket
 import subprocess
@@ -37,10 +40,11 @@ class BrowserCheck(unittest.TestCase):
         cls.server = subprocess.Popen(
             [sys.executable, "server.py"], cwd=ROOT,
             env={**os.environ, "PORT": str(port), "PILOT_DB": str(Path(cls.temp.name) / "pilot.sqlite3"),
-                 "PILOT_AI": "0", "OPENAI_API_KEY": ""},
+                 "PILOT_MODE":"local", "PILOT_TED":"0", "PILOT_AI": "0", "OPENAI_API_KEY": ""},
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         cls.addClassCleanup(cls.temp.cleanup)
+        cls.addClassCleanup(cls.server.wait, timeout=5)
         cls.addClassCleanup(cls.server.terminate)
         for _ in range(60):
             try:
@@ -57,7 +61,7 @@ class BrowserCheck(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     def test_deadlines_language_and_layout(self):
-        for width in (390, 768, 1024, 1440):
+        for width in (360, 390, 768, 1024, 1440):
             with self.subTest(width=width):
                 context = self.browser.new_context(viewport={"width": width, "height": 900}, locale="en-US")
                 try:
@@ -100,6 +104,41 @@ class BrowserCheck(unittest.TestCase):
                     self.assertEqual(errors, [])
                 finally:
                     context.close()
+
+
+    def test_import_history_and_pinning(self):
+        docx = io.BytesIO()
+        with zipfile.ZipFile(docx, "w") as archive:
+            archive.writestr("word/document.xml", '<w:document xmlns:w="urn:test"><w:p><w:r><w:t>Payment: 45 days</w:t></w:r></w:p></w:document>')
+        for ext, raw in [("txt", b"Payment: 45 days"), ("docx", docx.getvalue()), ("pdf", pdf())]:
+            with self.subTest(ext=ext), self.browser.new_context(locale="en-US", viewport={"width":390,"height":850}) as ctx:
+                p=ctx.new_page()
+                p.goto(self.url + "/#review")
+                expect(p.locator("#mode")).to_contain_text("Server connected")
+                p.click("#new")
+                p.set_input_files("#upload", {"name":"demo."+ext,"mimeType":"application/octet-stream","buffer":raw})
+                with p.expect_response("**/api/analyze") as analysis:
+                    p.click("#run")
+                self.assertEqual(analysis.value.status,200)
+                expect(p.locator("#collect")).to_have_value("45")
+                for name,value in (("price","12000"),("words","80000"),("advance","30")):
+                    p.fill("#"+name,value)
+                expect(p.locator("#gap")).to_have_text("€3,700.00")
+                p.click("#languages [lang=ru]")
+                expect(p.locator("#advance")).to_have_value("30")
+                p.click("#pin")
+                expect(p.locator("#filter")).to_have_value("mine")
+                expect(p.locator("#board details")).to_have_count(1)
+                p.reload()
+                p.select_option("#filter","mine")
+                expect(p.locator("#board details")).to_have_count(1)
+                p.click('.tabs [href="#review"]')
+                p.click("#history")
+                p.once("dialog",lambda d:d.accept())
+                with p.expect_response("**/api/delete") as deletion:
+                    p.click(".deleteReview")
+                self.assertEqual(deletion.value.json()["deleted"],1)
+                self.assertEqual(ctx.request.get(self.url+"/api/history").json(),[])
 
 
 if __name__ == "__main__":

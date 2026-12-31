@@ -137,3 +137,7 @@ nav{flex-wrap:wrap;padding-block:10px}
 nav{gap:4px}
 .tabs a{font-size:.79rem}
 }
+#storageWarning:not(:empty){border-left:3px solid #ac5e00;padding:8px 12px;color:#784400}
+#feed,#basis,#agency,.line,summary,.body{overflow-wrap:anywhere}
+#items .deleteReview{width:auto;padding:6px 12px;margin-bottom:20px;color:#992c21}
+.summary p{color:#e3e7f6}
