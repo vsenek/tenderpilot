@@ -64,3 +64,14 @@ jobs:
         run: node qa/profile.cjs
       - name: Build pilot image
         run: docker build -t tenderpilot:check .
+      - name: Smoke test container health and backup alarm
+        run: |
+          set -eu
+          docker run -d --name tp-monitor -e PILOT_USERS="$(python -c 'import json,secrets;print(json.dumps(dict(probe=secrets.token_urlsafe(36))))')" tenderpilot:check
+          trap 'docker rm -f tp-monitor' EXIT
+          for i in {1..10}; do
+            if docker exec tp-monitor python monitor.py private; then break; fi
+            sleep 2
+          done
+          docker exec tp-monitor python monitor.py private
+          if docker exec -e PILOT_BACKUP_MARKER=/data/missing tp-monitor python monitor.py private; then exit 1; fi

@@ -1,0 +1,20 @@
+name: TenderPilot public monitoring
+on:
+  push:
+    branches: [pilot/commercial-readiness, main]
+    paths: [monitor.py, test_monitor.py, .github/workflows/monitor.yml, 'public/**', worker.mjs, feed.py]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v test_monitor
+      - run: python3 monitor.py public
