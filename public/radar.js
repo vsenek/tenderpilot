@@ -12,6 +12,14 @@ const defaults={name:'Example agency',pairs:'EN-AR, EN-FR, EN-ES',kind:'company'
 function examples(p){
   return [12000,9600,6400].map((price,i)=>({id:'demo'+i,buyer:'Fictional example',title:['Product documentation','Training manuals','Retail catalogue'][i],country:'Sample',pairs:p.pairs.split(',')[0],words:80000,price,days:60,advance:i?0:30,note:'Fictional terms for comparing quotes. Change the inputs below.'}));
 }
+// A date without an explicit time AND offset is not a verified cutoff.
+function deadlineStamp(n){
+  if(n.deadlineUnverified||typeof n.day!=='string')return null;
+  const m=n.day.match(/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/);
+  if(!m)return null;
+  const date=Date.parse(m[1]+'T00:00:00Z'),stamp=Date.parse(n.day);
+  return Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===m[1]&&Number.isFinite(stamp)?stamp:null;
+}
 function assess(n,p,values,now=Date.now()){
   p={...p,...values?.overrides};
   const terms={words:n.words,price:n.price,days:n.days,advance:n.advance,...values};
@@ -22,7 +30,10 @@ function assess(n,p,values,now=Date.now()){
   const reasons=[];
   const pairs=n.pairs?.split(' ').filter(Boolean)||[];
   const matches=pairs.filter(x=>p.pairs.split(/, */).includes(x));
-  if(n.day && Date.parse(n.day.length===10?n.day+'T23:59:59Z':n.day)<now)reasons.push('Deadline passed');
+  const cutoff=deadlineStamp(n);
+  const warnings=[];
+  if(cutoff!==null&&cutoff<=now)reasons.push('Deadline passed');
+  else if(cutoff===null&&!String(n.id||'').startsWith('demo'))warnings.push('Confirm exact lot deadline and time zone');
   if(n.kind && n.kind!==p.kind)reasons.push(n.kind==='company'?'Companies only':'Individual applicants only');
   if(pairs.length&&!matches.length)reasons.push('Language mismatch');
   if(terms.words>p.capacity)reasons.push('Volume above capacity');
@@ -39,8 +50,10 @@ function assess(n,p,values,now=Date.now()){
     else if(price<floor){status='Below target';group='bad';priority=4}
     else{status='Meets target';group='good';priority=gap>Math.round(p.cash*100)?1:0}
   }
+  // A profitable scenario never overrides an unverified submission deadline.
+  if(warnings.length&&group!=='bad'){status='Deadline unverified';group='missing';priority=3}
   if(reasons.length){status='Excluded';group='blocked';priority=6}
-  return {terms,standard,minWords,fit,exact:matches.length>0,cost,floor,profit,gap,price,status,group,priority,reasons};
+  return {terms,standard,minWords,fit,exact:matches.length>0,cost,floor,profit,gap,price,status,group,priority,reasons,warnings,cutoff};
 }
 if(typeof module!=='undefined')module.exports={assess,examples,notices,defaults};
 else window.workspace=startRadar();
@@ -75,7 +88,9 @@ function startRadar(){
   };
   $('examples').onclick=()=>{demo=!demo;i18n.set($('examples'),demo?'Back to notices':'Try sample bids');$('filter').value='eligible';$('search').value='';draw()};
   $('filter').onchange=draw;$('search').oninput=draw;
+  let drawnAt=0;
   function draw(){
+    drawnAt=Date.now();
     i18n.set($('agency'),profile.name+' · '+profile.pairs+' · '+profile.target+'% target');
     i18n.set($('basis'),demo?'Sample values only.':'Unpriced work uses your €'+profile.sell.toFixed(3)+'/word rate when volume is known. Minimum volume is a planning threshold for written translation. Expand a notice to enter your own figures.');
     const rows=(demo?examples(profile):[...imports,...notices,...live.rows]).map(n=>({n,a:assess(n,profile,estimates[n.id])}));
@@ -95,10 +110,11 @@ function startRadar(){
       const detail=add(board,'details',''),summary=add(detail,'summary','');
        detail.dataset.notice=n.id;const main=add(summary,'div','');
       add(main,'small',n.buyer+' · '+n.country);if(n.id.startsWith('demo'))add(main,'strong',n.title);else add(main,'strong','').textContent=n.title;
-      add(main,'span',a.fit+' · '+(n.day?n.day.replace('T',' ').replace('Z',' UTC'):'Example'),'note');
+      const dateLabel=a.cutoff!==null?new Date(a.cutoff).toISOString().replace('T',' ').replace('.000Z',' UTC').replace(/Z$/,' UTC'):n.day?String(n.day).slice(0,10)+' · Deadline unverified':n.id.startsWith('demo')?'Example':'Deadline unverified';
+      add(main,'span',a.fit+' · '+dateLabel,'note');
       const terms=add(summary,'div','');
       add(terms,'em',a.status,a.group);
-      add(terms,'span',a.reasons.join(' · ')||(a.profit==null?[!a.terms.words?'Need volume':'',!a.price&&!profile.sell?'Need quote':''].filter(Boolean).join(' · '):(a.profit*100/a.price).toFixed(1)+'% margin'),'note');
+      add(terms,'span',[...a.reasons,...a.warnings].join(' · ')||(a.profit==null?[!a.terms.words?'Need volume':'',!a.price&&!profile.sell?'Need quote':''].filter(Boolean).join(' · '):(a.profit*100/a.price).toFixed(1)+'% margin'),'note');
       const amount=add(summary,'div','');
       add(amount,'strong',a.profit==null?(a.floor==null?(a.minWords===null?'Rate too low':a.minWords>profile.capacity?'Target above capacity':a.minWords.toLocaleString('en-IE')+' words for target'):euro(a.floor)+' min.'):euro(a.profit)+' profit');
       add(amount,'span',a.gap==null?'Cash need unknown':a.gap>profile.cash*100?'Short by '+euro(a.gap-profile.cash*100):euro(a.gap)+' cash needed','note');
@@ -124,7 +140,7 @@ function startRadar(){
         }
         const t=assess(n,profile,values);
         for(const [label,value] of [['Quote',t.price],['Break-even',t.cost],['Target quote',t.floor],['Profit',t.profit],['Cash needed',t.gap]])add(line,'span',label+' '+euro(value));
-        add(line,'span',t.reasons.join(' · ')||t.status);
+        add(line,'span',[...t.reasons,...t.warnings].join(' · ')||t.status);
         if(t.gap>profile.cash*100)add(line,'span','Funding shortfall '+euro(t.gap-profile.cash*100));
         return values;
       }
@@ -193,7 +209,7 @@ function startRadar(){
       const data=local('');
       data.id='notice-'+n.id;
       data.mode='Radar';
-      data.risks=[n.note,...t.reasons];
+      data.risks=[n.note,...t.reasons,...t.warnings];
       data.decision=t.reasons.length?'No bid':'Review';
       for(const [key,value] of Object.entries({deadline:n.day,words:n.words,payment_days:n.days,budget:n.price?'EUR '+n.price:null})){
         if(value!=null)data.fields[key]={value:String(value),evidence:n.buyer+' · '+n.title+' · '+value};
@@ -228,7 +244,7 @@ function startRadar(){
       id:'import-'+current.id,title:text.split(/\r?\n/)[0].slice(0,100)||'Imported tender',
       buyer:text===sample?'Fictional example':'My document',country:'Local',
       pairs:text.toUpperCase().match(/\b[A-Z]{2}-[A-Z]{2}\b/)?.[0]||'',
-      day:current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}/)?.[0],
+      day:current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})(?![\d:])/i)?.[0]||current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}/)?.[0],
       note:current.risks.join(' '),review:current
     };
     const mine=n.id.startsWith('import-');
@@ -252,6 +268,15 @@ function startRadar(){
     });
   };
   window.addEventListener('hashchange',route);
+  // Deadline can pass while a tab is open; preserve unsaved expanded inputs.
+  setInterval(()=>{
+    if($('radarView').hidden||$('board').querySelector('details[open]')||demo)return;
+    const now=Date.now();
+    if([...imports,...notices,...live.rows].some(n=>{
+      const cutoff=deadlineStamp(n);
+      return cutoff!==null&&cutoff>drawnAt&&cutoff<=now;
+    }))draw();
+  },30000);
   if(location.hostname.endsWith('github.io') || location.protocol==='file:'){
     $('refresh').hidden=true;
     i18n.set($('feed'),'8 UNGM notices · 31 Dec 2026. ');

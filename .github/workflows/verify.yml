@@ -1,0 +1,32 @@
+name: TenderPilot verification
+on:
+  push:
+    branches: [fix/ted-deadlines-browser-checks]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node checks.cjs
+          node smoke.cjs
+          node deadline-tests.mjs
+          node build.mjs
+          python -m pip install -r requirements.txt
+          python -m unittest -v
+          python evaluate.py
+          python experiment.py
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - run: python browser_check.py

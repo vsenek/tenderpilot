@@ -4,9 +4,38 @@ function label(data){
   if(typeof data==='object')return label(data.eng || data.en || Object.values(data)[0]);
   return String(data);
 }
-async function tenders(){
-  const fields=['publication-number','notice-title','buyer-name','buyer-country','deadline-receipt-tender-date-lot'];
-  const query='(classification-cpv=79530000 OR classification-cpv=79540000)';
+const DATE_FIELD='deadline-receipt-tender-date-lot';
+const TIME_FIELD='deadline-receipt-tender-time-lot';
+function values(value){return Array.isArray(value)?value:typeof value==='string'?[value]:[];}
+function validDate(value){
+  const m=typeof value==='string' && value.match(/^(\d{4}-\d{2}-\d{2})(Z|[+-]\d{2}:\d{2})?$/);
+  if(!m)return null;
+  const stamp=Date.parse(m[1]+'T00:00:00Z');
+  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===m[1]?m:null;
+}
+// TED search projects lot fields into separate arrays, without a reliable lot
+// identity for each value. Only a common date/time for every listed lot is
+// unambiguous. Never zip different dates/times or invent a closing time.
+export function tenderDeadline(notice){
+  const dates=values(notice[DATE_FIELD]),times=values(notice[TIME_FIELD]),lots=values(notice['identifier-lot']);
+  const dateParts=dates.map(validDate);
+  const knownDates=dateParts.filter(Boolean).map(m=>m[1]).sort();
+  const day=knownDates[0]||null;
+  const unresolved={day,deadlineUnverified:true};
+  if(!day||dateParts.some(m=>!m)||!lots.length||new Set(lots).size!==lots.length||lots.length!==dates.length||dates.length!==times.length||
+     new Set(dates).size!==1||new Set(times).size!==1)return unresolved;
+  const time=typeof times[0]==='string'&&times[0].match(/^((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?)(Z|[+-]\d{2}:\d{2})$/);
+  const date=dateParts[0];
+  if(!time||(date[2]&&date[2]!==time[2]))return unresolved;
+  const stamp=Date.parse(date[1]+'T'+time[1]+time[2]);
+  return Number.isFinite(stamp)?{day:new Date(stamp).toISOString(),deadlineUnverified:false}:unresolved;
+}
+export async function tenders(now=new Date()){
+  const fields=['publication-number','notice-title','buyer-name','buyer-country','identifier-lot',DATE_FIELD,TIME_FIELD];
+  // Include yesterday's date to cover cutoffs still in the future in a
+  // negative UTC offset, while avoiding old notices filling the first page.
+  const since=new Date(now.getTime()-86400000).toISOString().slice(0,10).replace(/-/g,'');
+  const query='(classification-cpv=79530000 OR classification-cpv=79540000) AND '+DATE_FIELD+'>='+since;
   const response=await fetch('https://api.ted.europa.eu/v3/notices/search',{
     method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
     body:JSON.stringify({query,fields,scope:'ACTIVE',limit:100,page:1})
@@ -19,10 +48,9 @@ async function tenders(){
   const result=[];
   for(const n of notices){
     const id=label(n['publication-number']);
-    const dates=label(n[fields[4]]).match(/\d{4}-\d\d-\d\d/g)||[];
-    const day=dates.sort().find(d=>d>=new Date().toISOString().slice(0,10));
-    if(!day||!/^\d+-\d{4}$/.test(id))continue;
-    result.push({id,title:label(n['notice-title'])||id,buyer:label(n['buyer-name']),country:label(n['buyer-country']),day,
+    const deadline=tenderDeadline(n);
+    if(!/^\d+-\d{4}$/.test(id))continue;
+    result.push({id,title:label(n['notice-title'])||id,buyer:label(n['buyer-name']),country:label(n['buyer-country']),...deadline,
       url:'https://ted.europa.eu/en/notice/-/detail/'+id,note:'TED metadata. Confirm lot, time zone, languages, volumes and eligibility in the original notice.'});
   }
   return result;
