@@ -1,9 +1,193 @@
 'use strict';
+const i18n = (() => {
+// Non-DOM consumers use the original English messages.
+if(!document.createTreeWalker)return {set:(e,value)=>e.textContent=value,placeholder:()=> 'Unknown'};
+const ru = {
+  "TenderPilot · Agency workspace": "TenderPilot · Кабинет бюро",
+  "TenderPilot": "TenderPilot",
+  "Tender radar": "Тендеры",
+  "Bid review": "Разбор заявки",
+  "Product case": "О проекте",
+  "Agency profile": "Профиль бюро",
+  "Refresh TED": "Обновить TED",
+  "Potential matches": "Могут подойти",
+  "Language matches": "Совпадают языки",
+  "Meets target": "Маржа достигнута",
+  "Missing terms": "Не хватает данных",
+  "Excluded": "Исключены",
+  "My documents": "Мои документы",
+  "All notices": "Все тендеры",
+  "Try sample bids": "Посмотреть примеры",
+  "History": "История",
+  "New review": "Новый разбор",
+  "Review a tender": "Разбор тендера",
+  "Close": "Закрыть",
+  "Tender text": "Текст тендера",
+  "Use example": "Вставить пример",
+  "Analyze tender": "Разобрать тендер",
+  "View source": "Открыть исходник",
+  "Add to radar": "Добавить в тендеры",
+  "Was this review useful?": "Разбор был полезен?",
+  "Yes": "Да",
+  "No": "Нет",
+  "Contract terms": "Условия договора",
+  "Expand a term to check the original wording.": "Раскройте условие, чтобы увидеть цитату из документа.",
+  "Quote planner": "Расчёт цены",
+  "EUR · excl. VAT": "EUR · без НДС",
+  "Proposed quote (€)": "Цена предложения (€)",
+  "Source words": "Слов в оригинале",
+  "All-in cost (€/word)": "Себестоимость (€/слово)",
+  "Fixed costs (€)": "Постоянные расходы (€)",
+  "Target margin (%)": "Целевая маржа (%)",
+  "Advance (%)": "Аванс (%)",
+  "Pay suppliers on day": "День оплаты исполнителям",
+  "Collect balance on day": "День получения остатка",
+  "Job profit": "Прибыль",
+  "Margin": "Маржа",
+  "Cash needed": "Нужно средств",
+  "Use minimum quote": "Применить минимальную цену",
+  "Cash position": "Остаток средств",
+  "Day 0 is acceptance. Any advance arrives by day 0. Costs are paid together, and same-day flows are netted. Opening cash is zero. Penalties and financing costs are excluded.": "День 0 — приёмка работы. К этому моменту аванс уже поступил. Все расходы оплачиваются в один день. Поступления и расходы за день суммируются. Начальный остаток равен нулю. Штрафы и стоимость финансирования не учтены.",
+  "Export review": "Скачать разбор",
+  "TenderPilot / Product case · Pre-pilot": "TenderPilot / О проекте · До запуска пилота",
+  "Can a translation agency afford to win this tender?": "Хватит ли бюро переводов денег на выполнение контракта?",
+  "I built TenderPilot with coding agents to test a specific pricing decision. An agency may have enough translators to deliver a job and still lack the cash to pay them before the buyer settles the invoice.": "Я создал TenderPilot с помощью ИИ-агентов, чтобы проверить, как бюро рассчитывает цену заявки. Даже если переводчиков хватает, у бюро может не оказаться денег на оплату их работы до расчёта с заказчиком.",
+  "Try the fictional manual tender.": "Попробуйте пример с переводом инструкции.",
+  "The buyer offers €9,600. At €7,300 in costs, a 25% margin requires €9,733.34. The quote exceeds the budget by €133.34.": "Заказчик предлагает 9 600 €. При расходах 7 300 € для маржи 25% нужна цена 9 733,34 €. Это на 133,34 € выше бюджета.",
+  "Change fixed costs from €500 to €400. The margin now reaches 25%, but the agency needs €7,200 between days 15 and 60. Set the advance to 75% to close the gap. The buyer would have to agree to that term.": "Снизьте постоянные расходы с 500 до 400 €. Маржа достигнет 25%, но с 15-го по 60-й день бюро потребуется 7 200 €. Аванс 75% закроет кассовый разрыв, если заказчик согласится на это условие.",
+  "What I chose to automate": "Что я автоматизировал",
+  "The server locates six contract terms and shows the original wording. An optional model can propose passages. Code checks each quote against the source, flags conflicting amounts and calculates cash flows in cents. Eligibility and the final bid stay with the estimator.": "Сервер находит шесть условий договора и показывает цитаты. При подключении модели она может предложить фрагменты текста. Код сверяет цитаты с оригиналом, отмечает расхождения в суммах и считает денежные потоки в центах. Специалист бюро проверяет допуск и решает, какую цену предложить.",
+  "Where extraction failed": "Где возникли ошибки",
+  "Two UK notices put the answer below its label. Using the full excerpt recovered both misses, taking the rules from 8 to 10 matches on 10 labeled excerpts. Eight checks concern dates, one checks word count and one checks lot value. This development set leaves full-document performance and live model accuracy open.": "В двух британских объявлениях значение стояло под названием поля. Когда правила стали учитывать весь фрагмент, число совпадений выросло с 8 до 10 на 10 размеченных фрагментах. Восемь проверок касались дат, одна — количества слов и одна — стоимости лота. Точность на полных документах и при подключённой модели ещё предстоит проверить.",
+  "What would change the product decision": "Как проверить пользу продукта",
+  "Ask five estimators to price comparable jobs with their spreadsheets and this tool. Measure time to a correct decision and missed exclusions. Investigate any decision-changing error before expanding. Look for an estimator who returns with a second job within a week. No pilot outcomes yet.": "Пять специалистов рассчитают цены сопоставимых заказов в своих таблицах и в TenderPilot. Сравним время до верного решения и число пропущенных ограничений. До расширения пилота разберём каждую ошибку, повлиявшую на решение. Проверим, вернётся ли кто-то со вторым заказом в течение недели. Результатов пилота пока нет.",
+  "Agency settings and estimates stay in this browser. Radar deadlines use UTC.": "Настройки бюро и расчёты хранятся в этом браузере. Сроки подачи указаны по UTC.",
+  "Enter the language directions and costs your team can deliver. Replace the example rates before quoting.": "Укажите языковые пары и расходы бюро. Перед расчётом замените ставки из примера своими.",
+  "Agency name": "Название бюро",
+  "Language pairs · ISO codes, comma separated": "Языковые пары · коды ISO через запятую",
+  "Business type": "Тип участника",
+  "Agency": "Бюро",
+  "Individual": "Частный специалист",
+  "Services": "Услуги",
+  "Written translation": "Письменный перевод",
+  "Translation and interpreting": "Письменный и устный перевод",
+  "Cost per word (€)": "Себестоимость слова (€)",
+  "Standard quote (€/word)": "Стандартная ставка (€/слово)",
+  "Fixed cost per bid (€)": "Расходы на заявку (€)",
+  "Max words per job": "Максимум слов на заказ",
+  "Available cash (€)": "Свободные средства (€)",
+  "Cancel": "Отмена",
+  "Save and match": "Сохранить и подобрать тендеры",
+  "Review history": "История разборов"
+};
+Object.assign(ru,{
+"Commercial companies only. Confirm rates and volumes in the RFQ.":"Только для коммерческих организаций. Сверьте ставки и объёмы с запросом цен.",
+"Multiple sublots. Quote one language direction at a time. Check supplier criteria.":"Лот разбит на части. Укажите цену для каждого направления перевода отдельно. Проверьте требования к поставщику.",
+"Confirm whether translation can be offered separately from equipment and interpreting.":"Уточните, можно ли предложить письменный перевод отдельно от оборудования и устного перевода.",
+"Check delivery and printing requirements in the annexes.":"Проверьте требования к доставке и печати в приложениях.",
+"Verify lot structure. Scope also includes accommodation and transport.":"Проверьте состав лотов. В закупку входят проживание и транспорт.",
+"Individual collaborator. Daily fees depend on residence.":"Для частного специалиста. Дневная ставка зависит от места жительства.",
+"External collaborator call. Check individual eligibility.":"Ищут внешнего специалиста. Проверьте условия для частных исполнителей.",
+"Individual translator. Estimated volume across six briefs.":"Для частного переводчика. Указан примерный объём шести записок.",
+"Language":"Язык","Filter results":"Фильтр тендеров","Search":"Поиск","Search buyers or titles":"Поиск по заказчику или названию","Paste the tender notice or relevant clauses…":"Вставьте объявление или отдельные условия…",
+"Back to notices":"Вернуться к тендерам","Sample values only.":"Данные для примера.","Fictional examples · 80,000 words each. Costs come from your profile.":"В каждом примере 80 000 слов. Расходы взяты из профиля бюро.",
+"Example agency":"Пример бюро","Fictional example":"Учебный пример","Sample":"Пример","Example":"Пример","Product documentation":"Документация продукта","Training manuals":"Учебные пособия","Retail catalogue":"Каталог товаров","Fictional terms for comparing quotes. Change the inputs below.":"Условные данные для сравнения цен. Измените значения ниже.",
+"Deadline passed":"Срок подачи истёк","Companies only":"Только для компаний","Individual applicants only":"Только для частных специалистов","Language mismatch":"Языки не совпадают","Volume above capacity":"Превышен лимит объёма","Interpreting outside profile":"Устный перевод вне профиля","Confirm languages":"Уточните языки","Loss":"Убыток","Below target":"Маржа ниже цели","Unknown":"Нет данных","Need volume":"Уточните объём","Need quote":"Укажите цену","Rate too low":"Ставка слишком низкая","Target above capacity":"Нужный объём превышает лимит","Cash need unknown":"Потребность в средствах неизвестна",
+"Indicative quote at your standard rate. The buyer has not committed to this price.":"Расчёт по стандартной ставке. Заказчик эту цену не подтверждал.",
+"Buyer volume unconfirmed. Enter a scenario in source words. Leave the quote blank to apply your standard rate.":"Заказчик не подтвердил объём. Укажите число слов в оригинале. Для расчёта по стандартной ставке оставьте цену пустой.",
+"Open UNGM notice":"Открыть в UNGM","Open TED notice":"Открыть в TED","Your quote (€)":"Ваша цена (€)","Client pays on day":"День оплаты заказчиком","Check input values":"Проверьте значения","Quote":"Цена","Break-even":"Порог окупаемости","Target quote":"Целевая цена","Profit":"Прибыль","Open bid review":"Разобрать заявку","Save estimate":"Сохранить расчёт","Remove from radar":"Удалить из списка","Reset terms":"Сбросить условия","Save to radar":"Сохранить в тендерах",
+"No results here. Choose All notices to inspect exclusions or edit the agency profile.":"Ничего не найдено. Выберите «Все тендеры», чтобы проверить причины исключения, или измените профиль бюро.",
+"Checking TED for translation and interpreting notices…":"Ищем тендеры на письменный и устный перевод в TED…",
+"Open the hosted radar for TED refreshes":"Открыть сайт для обновления TED","Storage unavailable. Changes last until reload.":"Хранилище недоступно. Изменения пропадут при перезагрузке.",
+"TED metadata. Confirm lot, time zone, languages, volumes and eligibility in the original notice.":"Данные TED. Сверьте лот, часовой пояс, языки, объём и условия участия с оригиналом.",
+"Local":"В браузере","My document":"Мой документ","Imported tender":"Загруженный тендер","Radar":"Тендеры","Browser rules":"Проверка в браузере","Translation tender":"Тендер на перевод","Tender review":"Разбор тендера","Technical manual · EN to DE":"Техническая инструкция · EN → DE",
+"Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
+"Submission deadline":"Срок подачи","Budget":"Бюджет","Payment term (days)":"Срок оплаты в днях","Penalties":"Штрафы","Eligibility":"Условия участия","Unconfirmed":"Нет подтверждения","No single supporting passage found.":"Не удалось найти однозначную цитату.",
+"Payment exceeds 30 days. Check the funding gap.":"Срок оплаты больше 30 дней. Проверьте кассовый разрыв.","Confirm the penalty trigger and cap.":"Уточните основания и предел штрафа.","Verify eligibility before preparing the bid.":"Перед подготовкой заявки проверьте условия участия.","Browser rules only. Check dates and terms against the full notice.":"Разбор выполнен в браузере. Сверьте даты и условия с полным текстом.",
+"Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
+"Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
+"Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
+"Loading…":"Загрузка…","Saved reviews · planner assumptions reset when reopened.":"При повторном открытии разбора настройки расчёта сбрасываются.","Browser reviews last until reload. Planner assumptions reset when reopened.":"Разборы хранятся до перезагрузки страницы. При повторном открытии настройки расчёта сбрасываются.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
+});
+const messages = [
+ [/^(.+) · (.+) · ([\d.]+)% target$/, '$1 · $2 · цель $3%'],
+ [/^Unpriced work uses your €([\d.]+)\/word rate.*$/, 'Если объём известен, а цена нет, используем ставку $1 €/слово. Минимальный объём рассчитан для письменного перевода. Раскройте тендер, чтобы ввести свои данные.'],
+ [/^Costs, margin and supplier timing come from (.*)\. Edits here apply to this bid only\.$/,'Расходы, маржа и срок оплаты исполнителям взяты из профиля «$1». Правки действуют только для этой заявки.'],
+ [/^Your scenario .* on day (\d+)\. Same-day payments net\.$/,'Введите суммы без НДС. День оплаты всех расходов — $1. Поступления и расходы за день суммируются.'],
+ [/^Day (\d+)$/,'День $1'],[/^([\d.]+)% margin$/,'Маржа $1%'],[/^([\d,]+) words for target$/,'Слов для целевой маржи — $1'],
+ [/^(€.+) min\.$/,'Минимум $1'],[/^(€.+) profit$/,'Прибыль $1'],[/^(€.+) cash needed$/,'Нужно $1'],[/^Short by (.+)$/,'Не хватает $1'],
+ [/^Minimum quote for (.+?)% margin is /,'Минимальная цена при марже $1% — '],
+ [/This exceeds the stated budget by /,'Превышение бюджета — '],[/Proposed quote exceeds budget\./,'Цена выше бюджета.'],[/Raise your quote by /,'Увеличьте цену на '],
+ [/Funding shortfall:? /,'Не хватает '],[/^8 UNGM notices · snapshot 31 Dec 2026\. /,'8 тендеров UNGM на 31 декабря 2026 г. '],
+ [/^8 UNGM notices · 31 Dec 2026\./,'8 тендеров UNGM на 31 декабря 2026 г.'],
+ [/(\d+) dated TED results · checked /,'Тендеров TED со сроком подачи — $1. Проверено '],[/Confirm unknown language pairs\./,'Уточните неизвестные языковые пары.'],
+ [/TED unavailable\. Showing cached results from /,'TED недоступен. Показаны данные от '],[/TED unavailable\. Showing saved UNGM notices only\./,'TED недоступен. Показаны только сохранённые тендеры UNGM.'],[/TED connection failed/,'Ошибка подключения к TED'],
+ [/^Request failed \((\d+)\).*$/,'Ошибка запроса ($1). Проверьте формат и размер файла.']
+];
+function translate(text){
+  if(Object.hasOwn(ru,text))return ru[text];
+  if(text.includes(' · ') && !text.startsWith('8 UNGM') && !text.startsWith('Your scenario') && !text.endsWith('% target'))
+    return text.split(' · ').map(translate).join(' · ');
+  for(const key of ['Quote','Break-even','Target quote','Profit','Cash needed']){
+    if(text.startsWith(key+' '))return ru[key]+' '+translate(text.slice(key.length+1));
+  }
+  for(const label of ['Submission deadline','Budget','Source words','Payment term (days)','Penalties','Eligibility']){
+    if(text==='Confirm '+label.toLowerCase()+' in the original document.')return 'Сверьте с оригиналом поле «'+ru[label]+'».';
+  }
+  let result=text;
+  for(const [pattern,replacement] of messages)result=result.replace(pattern,replacement);
+  return result.replace(/^Example agency · /,'Пример бюро · ').replace('«Example agency»','«Пример бюро»');
+}
+let lang=typeof navigator!=='undefined' && navigator.language.startsWith('en')?'en':'ru';
+try{const saved=localStorage.getItem('pilot.lang');if(['ru','en'].includes(saved))lang=saved}catch{}
+const original=new WeakMap();
+function update(node){
+  if(!original.has(node))original.set(node,node.data);
+  const source=original.get(node);
+  node.data=lang==='ru'?source.replace(/\S.*\S|\S/,translate):source;
+}
+function set(element,value){
+  element.textContent=value;
+  if(element.firstChild)update(element.firstChild);
+}
+const buttons=document.querySelectorAll('#languages button');
+function apply(next){
+  lang=next;
+  document.documentElement.lang=lang;
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===lang)));
+  const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode;
+    if(original.has(node))update(node);
+  }
+  for(const node of document.querySelectorAll('[placeholder],[aria-label]')){
+    for(const attr of ['placeholder','aria-label']){
+      const key='data-original-'+attr;
+      if(!node.hasAttribute(attr))continue;
+      if(!node.hasAttribute(key))node.setAttribute(key,node.getAttribute(attr));
+      const source=node.getAttribute(key);
+      node.setAttribute(attr,lang==='ru'?translate(source):source);
+    }
+  }
+}
+const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){
+  const node=walker.currentNode;
+  if(node.data.trim())original.set(node,node.data);
+}
+buttons.forEach(b=>b.onclick=()=>{
+  apply(b.lang);
+  try{localStorage.setItem('pilot.lang',lang)}catch{}
+});
+apply(lang);
+return {set,placeholder:()=>lang==='ru'?ru.Unknown:'Unknown',get lang(){return lang}};
+})();
+
 const el=id=>document.getElementById(id);
-function put(id,value){el(id).textContent=value}
+function put(id,value){i18n.set(el(id),value)}
 function add(parent,tag,text=''){
   const child=document.createElement(tag);
-  child.textContent=text;
+  i18n.set(child,text);
   parent.append(child);
   return child;
 }
@@ -63,8 +247,10 @@ function render(review){
   for(const [key,[label]] of Object.entries(patterns)){
     const detail=add(el('terms'),'details');
     const summary=add(detail,'summary',label);
-    add(summary,'strong',review.fields[key].value||'Unconfirmed');
-    add(detail,'blockquote',review.fields[key].evidence||'No single supporting passage found.');
+    if(review.fields[key].value)add(summary,'strong').textContent=review.fields[key].value;
+    else add(summary,'strong','Unconfirmed');
+    if(review.fields[key].evidence)add(detail,'blockquote').textContent=review.fields[key].evidence;
+    else add(detail,'blockquote','No single supporting passage found.');
   }
   el('planner').reset();
   el('price').value=euroBudget(review.fields.budget.value);
@@ -103,13 +289,15 @@ function calculate(){
   if(budget && minimum>budget) note+='This exceeds the stated budget by '+euros(minimum-budget)+'.';
   else if(budget && price>budget) note+='Proposed quote exceeds budget.';
   else if(price<minimum) note+='Raise your quote by '+euros(minimum-price)+'.';
+  scenario.recommendation=current.decision;
   if(current.decision !== 'No bid'){
     const action = budget && minimum > budget ? 'Renegotiate' :
         price < minimum || (budget && price > budget) ? 'Reprice' :
         gap > 0 ? 'Review funding' : 'Review eligibility';
     put('verdict',action);
+    scenario.recommendation=action;
   }
-  scenario.recommendation=el('verdict').textContent;
+
   if(typeof workspace!=='undefined') note+=workspace.cashNote(gap);
   put('advice',note);
   el('apply').hidden=price>=minimum || minimum>1e11;
