@@ -99,6 +99,17 @@ function startRadar(){
   let profile={...defaults,...load('profile',{})}, estimates=load('quotes',{}), live=load('feed',{rows:[]}), demo=false;
   let imports=load('imports',[]);
   let fresh=false;
+  // First seen per workspace. Never count archived or stale rows as new.
+  let seen=load('seen',{}),lastCheck=0;
+  const dayKey=()=>new Date().toLocaleDateString('sv-SE');
+  function markNew(){
+    const today=dayKey();
+    seen=Object.fromEntries(live.rows.map(n=>[n.id,seen[n.id]||today]));
+    save('seen',seen);
+    const count=live.rows.filter(n=>seen[n.id]===today&&assess(n,profile,estimates[n.id]).group!=='blocked').length;
+    const opt=$('filter').querySelector('[value=today]');
+    if(opt)i18n.set(opt,'New today · '+count);
+  }
   if(!Array.isArray(imports))imports=[];
   imports=imports.filter(n=>typeof n?.id==='string'&&n.id.startsWith('import-')&&n.review?.fields);
   if(!Array.isArray(live.rows)||!Number.isFinite(Date.parse(live.at)))live={rows:[]};
@@ -128,6 +139,7 @@ function startRadar(){
   let drawnAt=0;
   function draw(){
     drawnAt=Date.now();
+    if(fresh)markNew();
     i18n.set($('agency'),profile.name+' · '+profile.pairs+' · '+profile.target+'% target');
     i18n.set($('basis'),demo?'Sample values only.':'Unpriced work uses your €'+profile.sell.toFixed(3)+'/word rate when volume is known. Minimum volume is a planning threshold for written translation. Expand a notice to enter your own figures.');
     const filter=$('filter').value;
@@ -145,7 +157,7 @@ function startRadar(){
     if(demo)add(board,'p','Fictional examples · 80,000 words each. Costs come from your profile.');
     let shown=0;
     for(const {n,a} of rows){
-      if(!['all','archive','cached'].includes(filter) && !(filter==='mine'?n.id.startsWith('import-'):filter==='eligible'?a.group!=='blocked':filter==='exact'?a.exact&&a.group!=='blocked':filter===a.group))continue;
+      if(!['all','archive','cached'].includes(filter) && !(filter==='today'?fresh&&!demo&&seen[n.id]===dayKey()&&a.group!=='blocked':filter==='mine'?n.id.startsWith('import-'):filter==='eligible'?a.group!=='blocked':filter==='exact'?a.exact&&a.group!=='blocked':filter===a.group))continue;
       if(![n.title,n.country,n.buyer,n.pairs].join(' ').toLowerCase().includes($('search').value.trim().toLowerCase()))continue;
       shown++;
       const detail=add(board,'details',''),summary=add(detail,'summary','');
@@ -155,12 +167,21 @@ function startRadar(){
       add(main,'span',a.fit+' · '+dateLabel,'note');
       const terms=add(summary,'div','');
       add(terms,'em',a.status,a.group);
-      add(terms,'span',[...a.reasons,...a.warnings].join(' · ')||(a.profit==null?[!a.terms.words?'Need volume':'',!a.price&&!profile.sell?'Need quote':''].filter(Boolean).join(' · '):(a.profit*100/a.price).toFixed(1)+'% margin'),'note');
+      add(terms,'span',[...a.reasons,...a.warnings,...(!a.terms.words?['Need volume']:[])].join(' · ')||(a.profit==null?[!a.terms.words?'Need volume':'',!a.price&&!profile.sell?'Need quote':''].filter(Boolean).join(' · '):(a.profit*100/a.price).toFixed(1)+'% margin'),'note');
       const amount=add(summary,'div','');
       add(amount,'strong',a.profit==null?(a.floor==null?(a.minWords===null?'Rate too low':a.minWords>profile.capacity?'Target above capacity':a.minWords.toLocaleString('en-IE')+' words for target'):euro(a.floor)+' min.'):euro(a.profit)+' profit');
       add(amount,'span',a.gap==null?'Cash need unknown':a.shortfall===null?euro(a.gap)+' cash needed · Available cash unknown':a.shortfall>0?'Short by '+euro(a.shortfall):euro(a.gap)+' cash needed','note');
       const body=add(detail,'div','','body');
       add(body,'p',n.note);
+      if(!demo){
+        const gaps=[];
+        if(!a.terms.words)gaps.push('Missing source word count');
+        if(!n.pairs)gaps.push('Confirm languages');
+        if(a.standard||!a.price)gaps.push('Buyer price unknown');
+        if(a.terms.days==null)gaps.push('Missing payment term');
+        if(a.terms.advance==null)gaps.push('Advance unknown');
+        if(gaps.length)add(body,'p',gaps.join(' · '),'note');
+      }
       if(a.standard)add(amount,'span','Standard rate estimate','note');
       if(a.standard)add(body,'p','Indicative quote at your standard rate. The buyer has not committed to this price.');
       if(!n.words && !demo)add(body,'p','Buyer volume unconfirmed. Enter a scenario in source words. Leave the quote blank to apply your standard rate.');
@@ -219,15 +240,16 @@ function startRadar(){
     }
   }
   async function refresh(){
+    lastCheck=Date.now();
     $('refresh').disabled=true;
     i18n.set($('feed'),'Checking TED for translation and interpreting notices…');
     const info='UNGM archive · 31 Dec 2026 · ';
     try{
-      const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(12000)});
+      const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(22000)});
       if(!response.ok)throw Error((await response.json()).error);
       const data=await response.json();
       if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||!Number.isFinite(Date.parse(data.at)))throw Error();
-      fresh=Math.abs(Date.now()-Date.parse(data.at))<900000;
+      fresh=!data.stale&&Math.abs(Date.now()-Date.parse(data.at))<900000;
       live=data;save('feed',live);
       i18n.set($('feed'),info+(fresh?'TED':'Cached TED')+' ('+live.rows.length+') · '+new Date(live.at).toISOString());
       if(!demo)redraw();
@@ -305,7 +327,7 @@ function startRadar(){
     const n=selected||{
       id:'import-'+current.id,title:text.split(/\r?\n/)[0].slice(0,100)||'Imported tender',
       buyer:text===sample?'Fictional example':'My document',country:'Local',
-      pairs:text.toUpperCase().match(/\b[A-Z]{2}-[A-Z]{2}\b/)?.[0]||'',
+      pairs:Object.keys(current.directions||{}).join(' ')||text.toUpperCase().match(/\b[A-Z]{2}-[A-Z]{2}\b/)?.[0]||'',
       day:(current.fields.deadline.evidence||current.fields.deadline.value)?.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})(?![\d:])/i)?.[0]||current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}/)?.[0],
       note:current.risks.join(' '),review:current
     };
@@ -332,6 +354,8 @@ function startRadar(){
   window.addEventListener('hashchange',route);
   // Deadline can pass while a tab is open; preserve unsaved expanded inputs.
   setInterval(()=>{
+    if(!document.hidden&&!demo&&!$('refresh').hidden&&!$('refresh').disabled&&
+       (Date.now()-lastCheck>= (fresh?900000:300000)||dayKey()!==new Date(lastCheck).toLocaleDateString('sv-SE')))refresh();
     if(fresh&&Date.now()-Date.parse(live.at)>=900000){
       fresh=false;
       i18n.set($('feed'),'Cached TED · '+live.at);

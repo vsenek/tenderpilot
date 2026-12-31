@@ -29,3 +29,12 @@ elements.advance.value=75;
 elements.planner.oninput();
 check(720000,0,960000,'Review eligibility');
 console.log('Three planner scenarios passed with simulated inputs.');
+for(const row of JSON.parse(fs.readFileSync('qa/ungm.json','utf8'))){
+  context.notice=row.text;
+  const parsed=vm.runInContext('local(notice)',context);
+  assert.ok(parsed.fields.deadline.value.includes(row.date),row.url);
+  assert.equal(Number(parsed.fields.words.value)||null,row.words,row.url);
+  assert.equal(parsed.fields.budget.value,null,row.url);
+  assert.deepEqual(Object.keys(vm.runInContext('languagePairs(notice)',context)).sort(),row.pairs.split(' ').filter(Boolean).sort(),row.url);
+}
+console.log('20 UNGM excerpt checks passed in browser parser.');

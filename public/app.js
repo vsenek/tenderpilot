@@ -3,6 +3,13 @@ const i18n = (() => {
 // Non-DOM consumers use the original English messages.
 if(!document.createTreeWalker)return {set:(e,value)=>e.textContent=value,placeholder:()=> 'Unknown'};
 const ru = {
+  'New today':'Новые за сегодня','Pilot & sample':'Пилот и пример разбора','Privacy & terms':'Условия и данные',
+  'Missing source word count':'Нет объёма в исходных словах','Buyer price unknown':'Нет цены заказчика',
+  'Advance unknown':'Аванс не указан','Missing payment term':'Нет срока оплаты',
+  'Language directions':'Языковые пары','Requirements by document':'Требования по документам',
+  'Select up to six public files (4 MiB total). Files stay on this device.':'До шести публичных файлов (всего 4 МиБ). Обработка на устройстве.',
+  'Check the document or paste its text.':'Проверьте документ или вставьте текст.',
+  'Use up to six files, 4 MiB total.':'До шести файлов общим размером до 4 МиБ.',
   "TenderPilot · Agency workspace": "TenderPilot · Кабинет бюро",
   "TenderPilot": "TenderPilot",
   "Tender radar": "Тендеры",
@@ -205,7 +212,7 @@ function add(parent,tag,text=''){
 }
 const sample=['Technical manual · English to German','Submission deadline: 18 February 2027, 17:00 CET.','Budget: EUR 9,600 excluding VAT.','Volume: 80,000 source words.','Payment: within 60 calendar days of acceptance.','Penalties: 0.5% per day of delay, capped at 10%.','Requirements: ISO 17100 certification and two references.'].join('\n');
 const patterns={
-  deadline:['Submission deadline',/(?:deadline|closing date|срок подачи)\s*:?\s*(.+)/i],
+  deadline:['Submission deadline',/(?:deadline(?: on)?|closing date|срок подачи)\s*:?\s*(.+)/i],
   budget:['Budget',/(?:budget|value|бюджет|цена)\s*:?\s*((?:€|EUR|GBP|USD|£|\$)?\s*[\d][\d ,.]*\s*(?:EUR|€|USD|GBP|руб|₽)?)/i],
   words:['Source words',/(\d[\d ,]*)\s*(?:source )?(?:words|слов)/i],
   payment_days:['Payment term (days)',/(?:pay|оплат).*?(\d+)\s*(?:calendar |working |рабочих |календарных )?(?:days|дней)/i],
@@ -217,14 +224,17 @@ const historyItems=[], sources=new Map();
 function local(text){
   const risks=[], fields={};
   for(const [key,[label,pattern]] of Object.entries(patterns)){
-    const lines=text.split(/\r?\n/).filter(line=>pattern.test(line));
+    const prefix=/number of words (?:to be translated is|are approximately)\s+([0-9., ]*\d)/i;
+    const lines=text.split(/\r?\n/).filter(line=>key==='words'?
+      !/words?\s*(?:per|\/)\s*(?:day|hour|week)|слов\s+в\s+(?:день|час)/i.test(line)&&(pattern.test(line)||prefix.test(line)):pattern.test(line));
     const evidence=lines.length===1 ? lines[0] : null;
-    let value=evidence ? evidence.match(pattern)[1].trim() : null;
+    let value=evidence ? (evidence.match(pattern)||evidence.match(prefix))[1].trim() : null;
     // Do not fill the planner with the last number of a range or a second lot.
     if(evidence&&['budget','words','payment_days'].includes(key)){
       const amounts=evidence.match(/(?:\d{1,3}(?:[., '  ]\d{3})+|\d+)(?:[.,]\d{1,2})?/g)||[];
-      if(amounts.length!==1||!value.includes(amounts[0]))value=null;
+      if(amounts.length!==1||!value.replace(/[, ]/g,'').includes(amounts[0].replace(/[, ]/g,'')))value=null;
     }
+    if(key==='words'&&value)value=value.replace(/[., ]/g,'');
     fields[key]={value,evidence};
     if(!value) risks.push('Confirm '+label.toLowerCase()+' in the original document.');
   }
@@ -235,7 +245,7 @@ function local(text){
   return {id:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2),mode:'Browser rules',fields,risks,decision:'Review'};
 }
 async function api(path,body){
-  const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json',...(workspaceId?{'X-Pilot-Workspace':workspaceId}:{})},body:JSON.stringify(body)}:{cache:'no-store',signal:AbortSignal.timeout(6000)});
   if(response.ok&&(path==='history'||workspaceId&&online)){
     const id=response.headers.get('X-Pilot-Workspace');
     if(!/^[a-f0-9]{64}$/.test(id)||(workspaceId&&workspaceId!==id))throw Error('Reload to verify account.');
@@ -248,6 +258,11 @@ function connect(ok){
   online=ok;
   put('mode',ok?'Server connected':'Browser only · text and TXT');
   put('privacy',ok?'The server saves reviews and may send content to OpenAI. Use public or redacted documents.':'Local pattern matching. Use one term per line. PDF and DOCX require the server.');
+  if(!ok&&location.hostname?.endsWith('chatgpt.site')){
+    put('mode','PDF · DOCX · TXT');
+    put('privacy','Select up to six public files (4 MiB total). Files stay on this device.');
+    el('upload').accept='.txt,.pdf,.docx';return;
+  }
   el('upload').accept=ok?'.txt,.pdf,.docx':'.txt';
 }
 function euroBudget(value){
@@ -258,6 +273,7 @@ function render(review){
   current=review;
   if(typeof workspace!=='undefined')workspace.onReview(review);
   const source=sources.get(review.id);
+  if(el('meter'))el('meter').textContent=review.usage?'ID '+review.id+' · '+review.usage.ms+' ms · '+review.usage.characters+' chars':'';
   put('kind',(source===sample?'Fictional example':'Translation tender')+' · '+review.mode);
   put('name',source===sample?'Technical manual · EN to DE':'Tender review');
   el('editor').hidden=true;
@@ -271,10 +287,20 @@ function render(review){
     const summary=add(detail,'summary',label);
     if(review.fields[key].value)add(summary,'strong').textContent=review.fields[key].value;
     else add(summary,'strong','Unconfirmed');
-    if(review.fields[key].evidence)add(detail,'blockquote').textContent=review.fields[key].evidence;
+    if(review.fields[key].evidence)add(detail,'blockquote').textContent=(review.fields[key].documents?.length?'#'+review.fields[key].documents.join(', ')+' · ':'')+review.fields[key].evidence;
     else add(detail,'blockquote','No single supporting passage found.');
   }
   el('planner').reset();
+  if(review.directions){
+    const d=add(el('terms'),'details');
+    add(d,'summary','Language directions');
+    if(!Object.keys(review.directions).length)add(d,'p','Confirm languages');
+    for(const [pair,quote] of Object.entries(review.directions))add(d,'blockquote').textContent=pair+' · '+quote;
+  }
+  if(review.conditions?.length){
+    const d=add(el('terms'),'details');add(d,'summary','Requirements by document');
+    for(const c of review.conditions)add(d,'blockquote').textContent='#'+c.document+' · '+c.quote;
+  }
   el('price').value=euroBudget(review.fields.budget.value);
   const words=String(review.fields.words.value||'');
   el('words').value=/^(?:\d+|\d{1,3}(?:[ .,']\d{3})+)$/.test(words)?words.replace(/\D/g,''):'';
@@ -346,23 +372,32 @@ el('cancel').onclick=()=>{el('editor').hidden=true};
 el('upload').onchange=()=>{if(el('upload').files.length) el('source').value=''};
 el('source').oninput=()=>{el('upload').value=''};
 el('run').onclick=async()=>{
-  const file=el('upload').files[0];
+  const files=Array.from(el('upload').files||[]);
   let text=el('source').value.trim();
   el('run').disabled=true;
   put('status','Reading tender…');
   try{
-    if(file&&!/\.(?:txt|pdf|docx)$/i.test(file.name))throw Error('Choose TXT, PDF or DOCX.');
-    if(file && file.size>4*1024*1024) throw Error('Choose a file up to 4 MB.');
-    if(file && /\.txt$/i.test(file.name)) text=(await file.text()).trim();
-    if(text.length>80000) throw Error('Use up to 80,000 characters.');
-    let payload={text,profile:{}};
-    if(file && /\.(pdf|docx)$/i.test(file.name)){
-      if(!online) throw Error('Paste the text or start the server for PDF and DOCX.');
-      const bytes=new Uint8Array(await file.arrayBuffer());
-      let data='';
-      for(let i=0;i<bytes.length;i+=16384) data+=String.fromCharCode(...bytes.subarray(i,i+16384));
-      payload={filename:file.name,base64:btoa(data)};
-    }else if(!text) throw Error('Paste text or select a document.');
+    if(files.length>6||files.reduce((t,f)=>t+f.size,0)>4194304)throw Error('Use up to six files, 4 MiB total.');
+    let payload={text},parts=[];
+    if(files.length){
+      const attachments=[];
+      for(const file of files){
+        if(!/\.(?:txt|pdf|docx)$/i.test(file.name))throw Error('Choose TXT, PDF or DOCX.');
+        if(!online||/\.txt$/i.test(file.name)){
+          const value=await readPublicFile(file);
+          if(!value.trim())throw Error('Check the document or paste its text.');
+          parts.push(value);attachments.push({text:value});
+        }else{
+          const bytes=new Uint8Array(await file.arrayBuffer());
+          let data='';
+          for(let i=0;i<bytes.length;i+=16384)data+=String.fromCharCode(...bytes.subarray(i,i+16384));
+          attachments.push({filename:file.name,base64:btoa(data)});
+        }
+      }
+      payload=attachments.length===1?attachments[0]:{attachments};
+      text=parts.length===files.length?parts.join('\n\n'):'';
+    }else if(!text)throw Error('Paste text or select a document.');
+    if(text.length>80000)throw Error('Use up to 80,000 characters.');
     let review;
     if(online){
       try{review=await api('analyze',payload)}
@@ -373,6 +408,9 @@ el('run').onclick=async()=>{
     }
     if(!review){review=local(text);historyItems.unshift(review)}
     if(text) sources.set(review.id,text);
+    if(!review.directions)review.directions=languagePairs(text);
+    if(!review.conditions)review.conditions=(parts.length?parts:[text]).flatMap((p,i)=>p.split(/\r?\n/).filter(l=>/must|shall|ISO\s*\d|mandatory|requirement|требован|обязан|должен/i.test(l)).map(l=>({document:i+1,quote:l.slice(0,360)}))).slice(0,20);
+    if(parts.length)for(const f of Object.values(review.fields))if(f.evidence&&!f.documents)f.documents=parts.flatMap((p,i)=>p.includes(f.evidence)?[i+1]:[]);
     render(review);
   }catch(error){put('status',error.message)}
   finally{el('run').disabled=false}
@@ -439,4 +477,73 @@ async function initialize(){
   window.workspace=startRadar();
   calculate();
   el('new').disabled=el('history').disabled=el('profile').disabled=false;
+}
+
+function languagePairs(text){
+  const codes='EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR'.split(' ');
+  const names='english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish'.split(' ');
+  const lookup=Object.fromEntries(names.map((n,i)=>[n,codes[i]]));
+  Object.assign(lookup,{английского:'EN',английский:'EN',русского:'RU',русский:'RU',немецкого:'DE',немецкий:'DE',французского:'FR',французский:'FR',испанского:'ES',испанский:'ES'});
+  const out={};
+  for(const [quote,left,right] of text.matchAll(/([\p{L}]+)(?:\s*(?:→|->|–|-)\s*|\s+(?:into|to|на)\s+)([\p{L}]+)/giu)){
+    const a=lookup[left.toLowerCase()]||left.toUpperCase(),b=lookup[right.toLowerCase()]||right.toUpperCase();
+    if(codes.includes(a)&&codes.includes(b)&&a!==b)out[a+'-'+b]=quote;
+  }
+  for(const [quote,to,from,second] of text.toLowerCase().matchAll(/\binto ([a-z]+) from ([a-z]+)(?: and ([a-z]+))?\b/g)){
+    for(const src of [from,second])if(lookup[src]&&lookup[to]&&src!==to)out[lookup[src]+'-'+lookup[to]]=quote;
+  }
+  return out;
+}
+async function readPublicFile(file){
+  if(/\.txt$/i.test(file.name))return file.text();
+  try{
+    if(/\.pdf$/i.test(file.name)){
+      const pdf=await import('./pdf.min.mjs');
+      pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',location.href).href;
+      const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:false,disableFontFace:true});
+      try{
+        const doc=await task.promise;
+        if(doc.numPages>80)throw Error();
+        let text='';
+        for(let i=1;i<=doc.numPages;i++){
+          const page=await (await doc.getPage(i)).getTextContent();
+          const value=page.items.map(t=>t.str+(t.hasEOL?'\n':' ')).join('').trim();
+          if(!value||text.length+value.length>80000)throw Error();
+          text+=value+'\n';
+        }
+        return text;
+      }finally{await task.destroy()}
+    }
+    const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);
+    const u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true);
+    let end=bytes.length-22;
+    while(end>=0&&u32(end)!==0x06054b50)end--;
+    if(end<0||u16(end+10)>3000)throw Error();
+    let xml='';
+    for(let i=0,pos=u32(end+16);i<u16(end+10);i++){
+      if(u32(pos)!==0x02014b50)throw Error();
+      const name=new TextDecoder().decode(bytes.slice(pos+46,pos+46+u16(pos+28)));
+      if(name==='word/document.xml'){
+        const h=u32(pos+42),start=h+30+u16(h+26)+u16(h+28),method=u16(pos+10);
+        if(u32(h)!==0x04034b50||u16(pos+8)&1||![0,8].includes(method)||u32(pos+24)>8000000)throw Error();
+        let stream=file.slice(start,start+u32(pos+20)).stream();
+        if(method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));
+        const reader=stream.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+        let size=0;
+        while(true){
+          const {value,done}=await reader.read();if(done)break;
+          if((size+=value.length)>8000000){await reader.cancel();throw Error()}
+          xml+=decoder.decode(value,{stream:true});
+        }
+        xml+=decoder.decode();
+        if(size!==u32(pos+24))throw Error();
+        break;
+      }
+      pos+=46+u16(pos+28)+u16(pos+30)+u16(pos+32);
+    }
+    if(/<!DOCTYPE/i.test(xml)||xml.length>8000000)throw Error();
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    if(doc.querySelector('parsererror'))throw Error();
+    return [...doc.getElementsByTagNameNS('*','p')].map(p=>p.textContent).join('\n');
+  }catch{throw Error('Check the document or paste its text.')}
 }

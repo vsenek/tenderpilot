@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server.py engine.py metrics.py feed.py monitor.py maintenance.py ./
+COPY commercial.py server.py engine.py metrics.py feed.py monitor.py maintenance.py ./
 COPY public public
 RUN useradd --create-home pilot && mkdir /data && chown pilot /data
 ENV PILOT_MODE=pilot PILOT_AI=0 PILOT_DB=/data/pilot.sqlite3

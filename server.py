@@ -1,4 +1,6 @@
 """TenderPilot WSGI application. Run locally with python3 server.py."""
+import time
+from commercial import enrich
 import base64
 import hashlib
 import io
@@ -119,7 +121,13 @@ def api(path, method, owner, body):
 
 def prepare(body):
     try:
-        text = extract(body)
+        started=time.monotonic()
+        files=body.get("attachments", [body])
+        if not isinstance(files,list) or not 1<=len(files)<=6 or not all(isinstance(f,dict) for f in files):
+            raise ValueError("Provide 1–6 documents.")
+        parts=[extract(f) for f in files]
+        if any(not isinstance(x,str) or not x.strip() for x in parts):raise ValueError("Empty document")
+        text="\n\n".join(parts)
     except (ValueError, UnicodeError) as error:
         raise ValueError("Check file format. " + str(error)[:120]) from error
     except Exception as error:
@@ -130,6 +138,7 @@ def prepare(body):
         raise ValueError("Use readable text without NUL bytes.")
     text.encode("utf-8")
     result = analyze(text, {"use_ai": os.getenv("PILOT_AI") == "1"})
+    enrich(result,parts,time.monotonic()-started)
     result["id"] = secrets.token_hex(16)
     return result
 
@@ -198,6 +207,8 @@ def application(env, start_response):
         elif users and not owner:
             headers.append(("WWW-Authenticate", 'Basic realm="TenderPilot"'))
             status, data = "401 Unauthorized", b'{"error":"Sign in."}'
+        elif users and env.get("HTTP_X_PILOT_WORKSPACE") and env["HTTP_X_PILOT_WORKSPACE"] != owner:
+            status, data = "409 Conflict", b'{"error":"Account changed. Reload."}'
         elif method == "POST" and (env.get("HTTP_SEC_FETCH_SITE", "same-origin") != "same-origin"
                                   or (origin and urlsplit(origin).netloc.lower() != host)):
             status, data = "403 Forbidden", b'{"error":"Invalid origin."}'
@@ -214,7 +225,7 @@ def application(env, start_response):
                 if not isinstance(body, dict):
                     raise ValueError("Invalid input.")
             data = json.dumps(api(path, method, owner, body)).encode()
-        elif method == "GET" and path in ("/", "/index.html", "/styles.css", "/app.js", "/radar.js", "/review.html", "/evals.json", "/case.html"):
+        elif method == "GET" and path in ("/", "/index.html", "/styles.css", "/app.js", "/radar.js", "/review.html", "/evals.json", "/case.html", "/pilot.html", "/legal.html", "/pilot.css", "/pilot.js"):
             file = ROOT / "public" / (path[1:] or "index.html")
             data = file.read_bytes()
             mime = mimetypes.guess_type(file.name)[0] or "text/plain"

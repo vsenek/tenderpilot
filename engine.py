@@ -6,6 +6,25 @@ import os
 import re
 from urllib.request import Request, urlopen
 
+LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish".split(),
+                "EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR".split()))
+LANG.update(dict(zip("английского французского немецкого испанского русского английский французский немецкий испанский русский".split(),"EN FR DE ES RU EN FR DE ES RU".split())))
+NAMES = "|".join(LANG)
+PAIR = re.compile(rf"\b({NAMES})\s+(?:into|to|на|→)\s+({NAMES})\b|\b([A-Z]{{2}})\s*(?:→|->|–|-)\s*([A-Z]{{2}})\b",re.I)
+
+def pairs(text):
+    found={}
+    for m in PAIR.finditer(text):
+        a,b,x,y=m.groups()
+        a,b=(LANG[a.lower()],LANG[b.lower()]) if a else (x.upper(),y.upper())
+        if a!=b and a in LANG.values() and b in LANG.values():
+            found.setdefault(a+'-'+b,m[0])
+    for m in re.finditer(rf"\binto ({NAMES}) from ({NAMES})(?: and ({NAMES}))?\b",text,re.I):
+        for src in filter(None,m.groups()[1:]):
+            if src.lower()!=m[1].lower():
+                found[LANG[src.lower()]+'-'+LANG[m[1].lower()]]=m[0]
+    return found
+
 MONTHS = (
     "january february march april may june july august september october november december",
     "января февраля марта апреля мая июня июля августа сентября октября ноября декабря",
@@ -53,9 +72,11 @@ def _date(value):
 
 def _value(name, clause):
     if name == "words":
+        if re.search(r"words?\s*(?:per|/)\s*(?:day|hour|week)|слов\s+в\s+(?:день|час)",clause,re.I):
+            return None
         match = WORDS.search(clause)
         if not match:
-            match = re.search(rf"(?:words?|слов[ао]?)\s*[:=]\s*({COUNT})", clause, re.I)
+            match = re.search(rf"(?:words? to be translated is|words? are approximately|(?:words?|слов[ао]?)\s*[:=])\s*({COUNT})", clause, re.I)
         return re.sub(r"\D", "", match[1]) if match else None
     if name == "payment_days":
         match = DAYS.search(clause)
@@ -156,6 +177,10 @@ def analyze(text, profile=None):
             risks.append(f"Confirm {name.replace('_', ' ')} with the buyer.")
         fields[name] = {"value": value, "evidence": choices.get(value)}
 
+    scopes={pair for line in text.splitlines() if WORDS.search(line) for pair in pairs(line)}
+    if len(scopes)>1:
+        fields['words']={'value':None,'evidence':None}
+        risks.append('Multiple language volumes. Select one sublot before pricing.')
     decision = "Review"
     deadline = fields["deadline"]["value"]
     if deadline:

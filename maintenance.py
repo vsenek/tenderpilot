@@ -20,6 +20,7 @@ def database(path):
     except FileExistsError:
         pass
     with closing(sqlite3.connect(path, timeout=10)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA secure_delete=ON")
         db.execute("""CREATE TABLE IF NOT EXISTS reviews (
             id TEXT PRIMARY KEY, owner TEXT NOT NULL, result TEXT NOT NULL,

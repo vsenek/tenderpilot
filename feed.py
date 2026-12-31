@@ -113,10 +113,18 @@ def get_feed():
     with _lock:
         if monotonic()>=_valid_until:
             try:
-                _cached=collect(datetime.now(timezone.utc))
+                for attempt in range(2):
+                    try:
+                        _cached=collect(datetime.now(timezone.utc))
+                        break
+                    except (OSError,ValueError,RecursionError):
+                        if attempt:raise
             except (OSError,ValueError,RecursionError) as exc:
-                _cached=None
                 _valid_until=monotonic()+30
+                if _cached and (datetime.now(timezone.utc)-datetime.fromisoformat(_cached['at'].replace('Z','+00:00'))).total_seconds()<86400:
+                    _cached=dict(_cached,stale=True)
+                    return _cached
+                _cached=None
                 raise OSError("TED unavailable") from exc
             _valid_until=monotonic()+900
         if _cached is None:

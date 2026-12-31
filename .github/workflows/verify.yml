@@ -29,6 +29,7 @@ jobs:
           node checks.cjs
           node smoke.cjs
           node deadline-tests.mjs
+          node launch-tests.mjs
           node pricing-regression.cjs
           node build.mjs
           python -m unittest -v

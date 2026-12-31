@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TenderPilot · Agency workspace</title>
 <link rel="stylesheet" href="styles.css?v=ae4e7d1318">
-<script defer src="app.js?v=bd9f652d72"></script>
-<script defer src="radar.js?v=f3b6c9c3e6"></script>
+<script defer src="app.js?v=e809e0fabd"></script>
+<script defer src="radar.js?v=dd3a7e6379"></script>
 </head><body>
 <header><nav>
 <a class="brand" href="#radar"><i aria-hidden="true"></i>TenderPilot</a>
@@ -17,9 +17,9 @@
 <div class="kicker" id="agency"></div>
 <div id="radarView">
 <div class="row wrap heading"><div><h1>Tender radar</h1></div><button class="primary" id="refresh">Refresh TED</button></div>
-<p role="status" id="storageWarning"></p><p id="feed" role="status"></p>
+<p role="status" id="storageWarning"></p><p><a href="pilot.html">Pilot &amp; sample</a> · <a href="legal.html">Privacy &amp; terms</a></p><p id="feed" role="status"></p>
 <div id="totals"></div>
-<div class="filters"><select aria-label="Filter results" id="filter"><option value="eligible">Potential matches</option><option value="exact">Language matches</option><option value="good">Meets target</option><option value="missing">Missing terms</option><option value="blocked">Excluded</option><option value="mine">My documents</option><option value="archive">UNGM archive</option><option value="cached">Cached TED</option><option value="all">All notices</option></select>
+<div class="filters"><select aria-label="Filter results" id="filter"><option value="eligible">Potential matches</option><option value="today">New today</option><option value="exact">Language matches</option><option value="good">Meets target</option><option value="missing">Missing terms</option><option value="blocked">Excluded</option><option value="mine">My documents</option><option value="archive">UNGM archive</option><option value="cached">Cached TED</option><option value="all">All notices</option></select>
 <input type="search" id="search" aria-label="Search" placeholder="Search buyers or titles">
 <button id="examples">Try sample bids</button></div>
 <p class="note" id="basis"></p><div id="board"></div>
@@ -32,7 +32,7 @@
   <p id="privacy"></p>
   <label for="source">Tender text</label>
   <textarea id="source" placeholder="Paste the tender notice or relevant clauses…" rows="9"></textarea>
-  <div class="row wrap"><input type="file" id="upload" accept=".txt,.pdf,.docx"><button id="sample">Use example</button><button class="primary" id="run">Analyze tender</button></div>
+  <div class="row wrap"><input type="file" multiple id="upload" accept=".txt,.pdf,.docx"><button id="sample">Use example</button><button class="primary" id="run">Analyze tender</button></div>
   <p id="status" role="status"></p>
 </section>
 <div class="row wrap heading"><div><div class="kicker" id="kind"></div><h1 id="name"></h1></div><button id="edit">View source</button></div>
@@ -41,7 +41,7 @@
 <section class="summary">
   <div class="row"><h2>Bid review</h2><span id="verdict"></span></div>
   <p>Saving to radar stores excerpts and estimates in this browser.</p><ul id="risks"></ul><button id="pin">Add to radar</button>
-  <div class="row wrap" id="feedback"><span id="question">Was this review useful?</span><button id="yes">Yes</button><button id="no">No</button></div>
+  <p class="note" id="meter"></p><div class="row wrap" id="feedback"><span id="question">Was this review useful?</span><button id="yes">Yes</button><button id="no">No</button></div>
 </section>
 <section>
   <h2>Contract terms</h2>
