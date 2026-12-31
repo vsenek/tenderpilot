@@ -68,6 +68,10 @@ class BrowserCheck(unittest.TestCase):
                     page = context.new_page()
                     errors = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
+                    def layout():
+                        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
+                        self.assertFalse(page.evaluate("""[...document.querySelectorAll('button,.tabs a,summary,summary div')].some(
+                            e=>e.clientWidth && e.scrollWidth>e.clientWidth+1)"""))
                     page.clock.set_fixed_time(BEFORE)
                     page.route("**/api/tenders", lambda r: r.fulfill(
                         status=200, content_type="application/json",
@@ -81,12 +85,14 @@ class BrowserCheck(unittest.TestCase):
                     expect(ecb).to_contain_text("2027-01-13" " 11:00:00 UTC")
                     expect(unknown.locator("em")).to_have_text("Deadline unverified")
                     expect(unknown).to_contain_text("Confirm exact lot deadline and time zone")
+                    layout()
                     page.locator("#filter").select_option("good")
                     expect(unknown).to_have_count(0)
                     page.locator("#filter").select_option("all")
                     page.locator("#languages button[lang=ru]").click()
                     expect(unknown.locator("em")).to_have_text("Срок не подтверждён")
                     expect(unknown).to_contain_text("Сверьте точное время подачи по лоту и часовой пояс")
+                    layout()
                     page.reload()
                     page.locator("#filter").select_option("all")
                     expect(page.locator("html")).to_have_attribute("lang", "ru")
@@ -95,6 +101,7 @@ class BrowserCheck(unittest.TestCase):
                     page.locator("#search").fill("ECB")
                     expect(ecb.locator("em")).to_have_text("Исключены")
                     expect(ecb).to_contain_text("Срок подачи истёк")
+                    layout()
                     page.locator("#languages button[lang=en]").click()
                     expect(ecb.locator("em")).to_have_text("Excluded")
                     expect(ecb).to_contain_text("Deadline passed")
@@ -139,6 +146,7 @@ class BrowserCheck(unittest.TestCase):
                 with p.expect_response("**/api/delete") as deletion:
                     p.click(".deleteReview")
                 self.assertEqual(deletion.value.json()["deleted"],1)
+                expect(p.locator("#items")).to_have_text("Сохранённых разборов пока нет.")
                 self.assertEqual(ctx.request.get(self.url+"/api/history").json(),[])
 
 

@@ -41,7 +41,7 @@ CHECKS = {'assets': PYTHON + ['qa/assets.py'], 'unit': PYTHON + ['-m', 'unittest
           'syntax': ['node', '--check', 'qa/browser.cjs'],
           **{f: ['node', '--permission', '--allow-fs-read=.', f] for f in
              ('checks.cjs', 'smoke.cjs', 'deadline-tests.mjs', 'qa/cash.cjs', 'qa/scenario.cjs')},
-          'browser': ['node', 'qa/browser.cjs']}
+          'browser': ['node', 'qa/browser.cjs'], 'server_browser': PYTHON + ['browser_check.py']}
 
 
 def require(ok, message):
@@ -141,7 +141,7 @@ def check(files, out):
         copy_files(files, path)
         env = {k: os.environ[k] for k in ('PATH', 'NODE_PATH', 'PLAYWRIGHT_BROWSERS_PATH') if k in os.environ}
         env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(Path.home() / '.cache/ms-playwright'))
-        env.update(HOME=tmp, TMPDIR=tmp, PILOT_AI='0')
+        env.update(HOME=tmp, TMPDIR=tmp, PILOT_AI='0', PILOT_TED='0')
         results = {}
         for name, cmd in CHECKS.items():
             try:
