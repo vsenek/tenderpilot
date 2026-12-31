@@ -107,7 +107,7 @@ Object.assign(ru,{
 "Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
 "Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
-"Loading…":"Загрузка…","Saved reviews · planner assumptions reset when reopened.":"При повторном открытии разбора настройки расчёта сбрасываются.","Browser reviews last until reload. Planner assumptions reset when reopened.":"Разборы хранятся до перезагрузки страницы. При повторном открытии настройки расчёта сбрасываются.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
+"Loading…":"Загрузка…","History stores reviews. Save estimates to the radar in this browser to restore them.":"Чтобы восстановить расчёт, сохраните его в тендерах в этом браузере.","History clears on reload. Save estimates to the radar in this browser to restore them.":"Разборы хранятся до перезагрузки страницы. При повторном открытии настройки расчёта сбрасываются.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
 });
 Object.assign(ru,{
   'Delete review':'Удалить разбор','Delete failed.':'Не удалось удалить разбор.',
@@ -393,7 +393,7 @@ el('history').onclick=async()=>{
   put('storage','Loading…');
   try{
     const reviews=online?[...historyItems,...await api('history')]:historyItems;
-    put('storage',online?'Saved reviews · planner assumptions reset when reopened.':'Browser reviews last until reload. Planner assumptions reset when reopened.');
+    put('storage',online?'History stores reviews. Save estimates to the radar in this browser to restore them.':'History clears on reload. Save estimates to the radar in this browser to restore them.');
     if(!reviews.length) put('items','No saved reviews yet.');
     for(const review of reviews){
       const button=add(el('items'),'button',[review.decision,review.fields.deadline.value,review.fields.budget.value,review.mode].filter(Boolean).join(' · '));

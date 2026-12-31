@@ -142,6 +142,12 @@ class BrowserCheck(unittest.TestCase):
                 expect(p.locator("#board details")).to_have_count(1)
                 p.click('.tabs [href="#review"]')
                 p.click("#history")
+                expect(p.locator("#storage")).to_contain_text("сохраните его в тендерах")
+                p.locator("#items button").first.click()
+                for key, value in (("price","12000"), ("words","80000"), ("advance","30"), ("collect","45")):
+                    expect(p.locator("#"+key)).to_have_value(value)
+                expect(p.locator("#gap")).to_have_text("€3,700.00")
+                p.click("#history")
                 p.once("dialog",lambda d:d.accept())
                 with p.expect_response("**/api/delete") as deletion:
                     p.click(".deleteReview")
