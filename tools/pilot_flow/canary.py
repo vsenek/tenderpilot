@@ -12,7 +12,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', type=Path)
     parser.add_argument('--planning', choices=planning.MODES, default='auto')
-    job = parser.parse_args().job.resolve()
+    args = parser.parse_args()
+    job = args.job.resolve()
     s.require(not job.exists(), 'new canary directory required')
     source = s.baseline()
     fixed = 'gap-Math.round(p.cash*100)'

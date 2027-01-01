@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import autonomous as a
+import canary
 import planning as p
 import run
 import session as s
@@ -149,6 +150,21 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(calls,['owner','scout','owner'])
         config=json.loads(s.read(self.job/'attempt-2','session.json'))
         self.assertEqual(config['planning'],'spec-kit')
+
+    def test_canary_entrypoint_on_both_routes(self):
+        def fake_checks(files,out):
+            return ('BLOCK_CHECKS',['qa/cash.cjs']) if b'gap-Math.round(p.cash)' in files[s.UI[2]] else ('PASS',[])
+        def save(attempt,files,path):
+            s.write(attempt/'verify.json',s.encode(dict(receipt='test fixture')))
+        with patch.object(s,'check'),patch.object(a,'checks_result',side_effect=fake_checks), \
+                patch.object(a,'save_verification',save),patch.object(s,'evidence',return_value={}):
+            for mode in p.MODES:
+                target=self.job.parent/('canary-'+mode)
+                with patch('sys.argv',['canary.py',str(target),'--planning',mode]), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(canary.main(),0)
+                report=json.loads(s.read(target,'report.json'))
+                self.assertEqual(report['planning_route'],'direct' if mode=='auto' else 'spec-kit')
+                self.assertEqual(report['calls'],13)
 
     def test_autonomous_pause_then_resume_same_owner_no_added_role(self):
         calls=[]
