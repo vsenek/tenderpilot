@@ -20,10 +20,16 @@ function deadlineStamp(n){
   const date=Date.parse(m[1]+'T00:00:00Z'),stamp=Date.parse(n.day);
   return Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===m[1]&&Number.isFinite(stamp)?stamp:null;
 }
+// Python feed timestamps use microseconds; JavaScript clocks use milliseconds.
+// Keep cutoff parsing unchanged and validate the rest of the snapshot timestamp.
+function feedStamp(at){
+  if(typeof at!=='string')return null;
+  return deadlineStamp({day:at.replace(/(\.\d{3})\d{1,3}(?=Z$|[+-]\d{2}:\d{2}$)/,'$1')});
+}
 // Match the existing 15-minute window and monitor's five-minute clock tolerance.
 function feedIsFresh(data,now=Date.now()){
   if(!Array.isArray(data?.rows)||data.stale)return false;
-  const at=deadlineStamp({day:data.at});
+  const at=feedStamp(data.at);
   if(at===null)return false;
   const age=now-at;
   return age>=-300000&&age<900000;
@@ -120,7 +126,7 @@ function startRadar(){
   }
   if(!Array.isArray(imports))imports=[];
   imports=imports.filter(n=>typeof n?.id==='string'&&n.id.startsWith('import-')&&n.review?.fields);
-  if(!Array.isArray(live.rows)||!Number.isFinite(Date.parse(live.at)))live={rows:[]};
+  if(!Array.isArray(live.rows)||feedStamp(live.at)===null)live={rows:[]};
   live.rows=live.rows.filter(n=>/^\d+-\d{4}$/.test(n?.id));
   if(!estimates||typeof estimates!=='object'||Array.isArray(estimates))estimates={};
   for(const key of Object.keys(defaults)){
@@ -250,7 +256,7 @@ function startRadar(){
   }
   const archiveLabel='UNGM archive · 31 Dec 2026 · ';
   function showFeedStatus(unavailable=false){
-    const stamp=deadlineStamp({day:live.at});
+    const stamp=feedStamp(live.at);
     const snapshot=stamp===null?'':' · Cached TED · '+live.rows.length+' · '+new Date(stamp).toISOString();
     if(unavailable)i18n.set($('feed'),archiveLabel+'TED unavailable'+snapshot);
     else i18n.set($('feed'),archiveLabel+(fresh?'TED live':'Cached TED')+' · '+live.rows.length+' · '+new Date(stamp).toISOString());
@@ -263,7 +269,7 @@ function startRadar(){
       const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(22000)});
       if(!response.ok)throw Error((await response.json()).error);
       const data=await response.json();
-      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||deadlineStamp({day:data.at})===null)throw Error();
+      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||feedStamp(data.at)===null)throw Error();
       fresh=feedIsFresh(data);
       live=data;save('feed',live);
       showFeedStatus();

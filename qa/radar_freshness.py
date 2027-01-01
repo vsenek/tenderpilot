@@ -54,7 +54,7 @@ def verify(browser, width):
             page.click('#refresh')
             expect(page.locator('#refresh')).to_be_enabled()
 
-        refresh(snapshot(NOW))
+        refresh(snapshot(NOW+timedelta(microseconds=123456)))
         expect(page.locator('#feed')).to_contain_text('TED live · 1')
         expect(page.locator('#filter option[value=today]')).to_have_text('New today · 1')
         page.select_option('#filter','today')

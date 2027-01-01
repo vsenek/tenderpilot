@@ -63,4 +63,11 @@ for(const [age,stale,expected] of [
 assert.equal(feedIsFresh({at:'invalid',rows:[]},clock),false);
 assert.equal(feedIsFresh({at:'2027-01-13',rows:[]},clock),false);
 assert.equal(feedIsFresh({at:new Date(clock).toISOString(),rows:null},clock),false);
-console.log('Radar freshness regressions: 9 cases passed.');
+// Python's UTC feed has microsecond precision, unlike JS worker timestamps.
+for(const at of ['2027-01-13T10:00:00.123456Z','2027-01-13T10:00:00.123456+00:00']) {
+  assert.equal(feedIsFresh({at,rows:[]},clock+123),true);
+}
+for(const at of ['2027-02-30T10:00:00.123456Z','2027-01-13T10:00:00.123456','2027-01-13T10:00:00.1234567Z']) {
+  assert.equal(feedIsFresh({at,rows:[]},clock),false);
+}
+console.log('Radar freshness regressions: 14 cases passed.');
