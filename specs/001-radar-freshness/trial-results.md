@@ -13,3 +13,6 @@ Previous 13-role flow is strong at independent visual, privacy, testing and judg
 
 ## Reproduce
 Install pinned version from official v1.5.1 source to a reviewable environment; the branch contains the resulting skills and templates. Use only repository-specific skills, set `SPECIFY_FEATURE_DIRECTORY=specs/001-radar-freshness` before subsequent plan/tasks commands; actual build still uses ordinary tests. No scheduled runner, deployment, main update or merge was requested.
+
+## CI follow-up (2027-01-01)
+Run 53191269467 passed the full initial build and verification suite, the new real browser acceptance, the actual Python server browser checks and sandboxed Chromium startup. Both jobs failed at the existing logic-only scenario fixture: its filter mock lacked querySelector for the new-today option. Reproduced the exact TypeError locally; added the modeled option and an assertion for the initial zero count. The scenario and Node regression suites now pass locally. Rerun both jobs on the corrected commit; no security policy or product behavior was weakened.

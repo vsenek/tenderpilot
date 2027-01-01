@@ -14,6 +14,9 @@ for(const [_,tag,id,rest] of html.matchAll(/<(\w+) [^>]*?\bid="([^"]+)"([^>]*)>/
 }
 ids.planner.elements=['price','words','rate','fixed','target','advance','pay','collect'].map(k=>ids[k]);
 ids.filter.value='eligible';
+// The real filter contains the persistent new-today option; model that DOM lookup.
+const todayOption=make('option');todayOption.value='today';
+ids.filter.querySelector=selector=>selector==='[value=today]'?todayOption:null;
 const form={};ids.form.elements={namedItem:k=>form[k]??=make('input')};
 const context=vm.createContext({
  document:{getElementById:id=>ids[id],createElement:make,querySelector:()=>make('a')},
@@ -26,6 +29,7 @@ for (const f of ['app','radar'])vm.runInContext(fs.readFileSync('public/'+f+'.js
 const scenario=()=>vm.runInContext('scenario',context);
 (async()=>{
  assert.equal(scenario().minimum,973334);
+ assert.equal(todayOption.textContent,'New today · 0');
  ids.profile.onclick();form.name.value='QA Studio';ids.form.onsubmit({preventDefault(){}});
  assert.equal(JSON.parse(storage.get('pilot.profile')).name,'QA Studio');
  ids.examples.onclick();assert.equal(ids.board.children.filter(e=>e.tag==='details').length,3);
