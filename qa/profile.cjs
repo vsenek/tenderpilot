@@ -7,8 +7,9 @@ const types={'index.html':'text/html','app.js':'text/javascript','radar.js':'tex
 (async()=>{
   const choices=['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/opt/google/chrome/chrome','/usr/lib/chromium/chromium',chromium.executablePath()];
   const executablePath=choices.find(file=>{try{fs.accessSync(file,fs.constants.X_OK);return fs.statSync(file).isFile()}catch{return false}});
-  if(!executablePath)throw Error('BROWSER_NOT_FOUND');
-  const browser=await chromium.launch({executablePath,chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
+  const useShell=process.env.PILOT_QA_HEADLESS==='1';
+ if(!useShell&&!executablePath)throw Error('BROWSER_NOT_FOUND');
+  const browser=await chromium.launch({...(useShell?{}:{executablePath}),chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
   try {
     for(const width of [360,390,768,1024,1440]){
       const p=await browser.newPage({viewport:{width,height:700},offline:true,serviceWorkers:'block'});

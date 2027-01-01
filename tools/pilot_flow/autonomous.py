@@ -90,7 +90,7 @@ def docker_check(image, files, out, seccomp=None):
            '--mount', f'type=bind,src={stage},dst=/candidate,readonly',
            '--mount', f'type=bind,src={out},dst=/results',
            '--workdir', '/candidate',
-           '-e', 'HOME=/tmp', '-e', 'PILOT_AI=0', '-e', 'PILOT_TED=0',
+           '-e', 'HOME=/tmp', '-e', 'PILOT_AI=0', '-e', 'PILOT_TED=0', '-e', 'PILOT_QA_HEADLESS=1',
            ]
     if seccomp:
         cmd.extend(['--security-opt', 'seccomp='+str(seccomp)])

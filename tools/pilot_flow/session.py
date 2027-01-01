@@ -140,7 +140,7 @@ def check(files, out):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'candidate'
         copy_files(files, path)
-        env = {k: os.environ[k] for k in ('PATH', 'NODE_PATH', 'PLAYWRIGHT_BROWSERS_PATH') if k in os.environ}
+        env = {k: os.environ[k] for k in ('PATH', 'NODE_PATH', 'PLAYWRIGHT_BROWSERS_PATH', 'PILOT_QA_HEADLESS') if k in os.environ}
         env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(Path.home() / '.cache/ms-playwright'))
         env.update(HOME=tmp, TMPDIR=tmp, PILOT_AI='0', PILOT_TED='0')
         results = {}

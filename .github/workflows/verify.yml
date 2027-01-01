@@ -150,7 +150,7 @@ jobs:
 
   offline_agent_qa:
     if: github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -167,7 +167,16 @@ jobs:
           printf '%s  %s\n' cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849 "$profile" | sha256sum -c
           docker build -f tools/pilot_flow/Dockerfile.qa -t tenderpilot-qa:check .
           echo "QA_IMAGE=$(docker image inspect -f '{{.Id}}' tenderpilot-qa:check)" >> "$GITHUB_ENV"
+      - name: Probe sandboxed headless Chromium startup
+        run: |
+          set -eu
+          docker run --rm --init --network none --read-only --pull never --cap-drop ALL \
+            --security-opt no-new-privileges --security-opt "seccomp=$RUNNER_TEMP/playwright-seccomp.json" \
+            --user "$(id -u):$(id -g)" --pids-limit 512 --memory 3g --cpus 2 --shm-size 512m \
+            --tmpfs /tmp:rw,nosuid,nodev,size=2g,mode=1777 -e HOME=/tmp "$QA_IMAGE" node -e \
+            'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({chromiumSandbox:true,args:["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND","--disable-sync"]}); try {const p=await b.newPage(); await p.goto("about:blank"); console.log("Chromium sandbox startup PASS");} finally {await b.close()}})().catch(e=>{console.error(e.message);process.exitCode=1});'
       - name: Real isolated verification without agent credentials
+        if: always()
         run: |
           python -B tools/pilot_flow/isolation_smoke.py "$RUNNER_TEMP/offline-agent-qa" --qa-image "$QA_IMAGE" --seccomp-profile "$RUNNER_TEMP/playwright-seccomp.json"
       - uses: actions/upload-artifact@v4

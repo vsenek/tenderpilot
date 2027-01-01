@@ -133,7 +133,8 @@ async function run(browser,width){
    : ['/opt/google/chrome/chrome','/usr/lib/chromium/chromium','/usr/lib64/chromium-browser/chromium-browser'];
  choices.push(chromium.executablePath());
  const executablePath=choices.find(file=>{try{fs.accessSync(file,fs.constants.X_OK);return fs.statSync(file).isFile()}catch{return false}});
- if(!executablePath)throw Error('BROWSER_NOT_FOUND');
- const b=await chromium.launch({executablePath,chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
+ const useShell=process.env.PILOT_QA_HEADLESS==='1';
+ if(!useShell&&!executablePath)throw Error('BROWSER_NOT_FOUND');
+ const b=await chromium.launch({...(useShell?{}:{executablePath}),chromiumSandbox:true,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-sync']});
  try{for(const width of [360,390,768,1024,1440])await run(b,width)}finally{await b.close()}
 })().catch(e=>{console.error(e.message.includes('SIGABRT')?'SIGABRT':e.stack.slice(0,900));process.exitCode=1});
