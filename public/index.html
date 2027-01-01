@@ -30,6 +30,7 @@
 <section id="editor" hidden>
   <div class="row"><h2>Review a tender</h2><button id="cancel">Close</button></div>
   <p id="privacy"></p>
+  <div id="aiOption" hidden><label><input id="useAI" type="checkbox" autocomplete="off"> Send the full text of all selected documents to OpenAI for this review only.</label></div>
   <label for="source">Tender text</label>
   <textarea id="source" placeholder="Paste the tender notice or relevant clauses…" rows="9"></textarea>
   <div class="row wrap"><input type="file" multiple id="upload" accept=".txt,.pdf,.docx"><button id="sample">Use example</button><button class="primary" id="run">Analyze tender</button></div>

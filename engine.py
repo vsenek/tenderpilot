@@ -123,13 +123,15 @@ def _model_quotes(text, key):
     raise ValueError("Missing extraction")
 
 
-def analyze(text, profile=None):
+def analyze(text, profile=None, *, documents=None):
     """Screen a single notice. Absent or contradictory numeric facts stay unset."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide tender text.")
     profile = profile or {}
     risks = []
     mode = "rules"
+    documents = documents or [text]
+    model_fields = set()
     candidates = {name: {} for name in LABELS}
     clauses = list(re.finditer(r"[^\r\n;]+", text))
     for index, match in enumerate(clauses):
@@ -144,23 +146,24 @@ def analyze(text, profile=None):
             if not value and len(line) < 70 and index + 1 < len(clauses):
                 clause = text[match.start():clauses[index+1].end()][:500].strip()
                 value = _value(name, clause)
-            if value:
+            if value and any(clause in doc for doc in documents):
                 candidates[name].setdefault(value, clause)
 
     key = os.getenv("OPENAI_API_KEY")
-    if key and profile.get("use_ai", True):
+    if key and profile.get("use_ai") is True:
         try:
             quotes = _model_quotes(text, key)
             mode = "hybrid"
             for name, clause in quotes.items():
                 if clause is None:
                     continue
-                if not isinstance(clause, str) or not clause.strip() or len(clause) > 500 or clause not in text:
+                if not isinstance(clause, str) or not clause.strip() or len(clause) > 500 or not any(clause in doc for doc in documents):
                     risks.append(f"Discarded unsupported AI evidence for {name}.")
                     continue
                 value = _value(name, clause)
-                if value:
-                    candidates[name].setdefault(value, clause)
+                if value and value not in candidates[name]:
+                    candidates[name][value] = clause
+                    model_fields.add(name)
         except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError):
             risks.append("AI extraction unavailable. Showing local matches only.")
 
@@ -181,6 +184,9 @@ def analyze(text, profile=None):
     if len(scopes)>1:
         fields['words']={'value':None,'evidence':None}
         risks.append('Multiple language volumes. Select one sublot before pricing.')
+    for name in model_fields:
+        if fields[name]["value"] is not None and len(candidates[name]) == 1:
+            fields[name]["source"] = "openai"
     decision = "Review"
     deadline = fields["deadline"]["value"]
     if deadline:

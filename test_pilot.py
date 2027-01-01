@@ -54,19 +54,50 @@ class Pilot(unittest.TestCase):
         r = self.call("analyze", {"text":"Budget: €8000\nBudget: €9000"})
         self.assertIsNone(r["fields"]["budget"]["value"])
 
+    @patch.dict(os.environ, {"PILOT_AI":"1","OPENAI_API_KEY":"fake"})
+    @patch("engine.urlopen")
+    def test_consent_and_evidence(self, send):
+        body = {"attachments":[{"text":"Payment: 45 days"},{"text":"Allocation: €5000"}],
+                "profile":{"private":"margin","use_ai":True}}
+        for flag in (None, False, "true", 1):
+            self.call("analyze", dict(body, use_ai=flag))
+        send.assert_not_called()
+        quotes = dict.fromkeys(engine.LABELS)
+        quotes.update(budget="Allocation: €5000", requirements="days\n\nAllocation")
+        response = {"status":"completed","output":[{"content":[
+            {"type":"output_text","text":json.dumps(quotes)}]}]}
+        send.return_value = io.BytesIO(json.dumps(response).encode())
+        review = self.call("analyze", dict(body, use_ai=True))
+        request = json.loads(send.call_args.args[0].data)
+        self.assertEqual(request["input"],"Payment: 45 days\n\nAllocation: €5000")
+        self.assertFalse(request["store"])
+        self.assertEqual(review["mode"],"hybrid")
+        self.assertEqual(review["fields"]["budget"]["source"],"openai")
+        self.assertEqual(review["fields"]["budget"]["documents"],[2])
+        self.assertIsNone(review["fields"]["requirements"]["value"])
+        self.assertEqual(self.call("history")[0],review)
+        self.assertEqual(send.call_count,1)
+
+    @patch.dict(os.environ, {"PILOT_AI":"0","OPENAI_API_KEY":"fake"})
+    @patch("engine.urlopen")
+    def test_operator_disabled(self, send):
+        review = self.call("analyze", {"text":"Payment: 45 days","use_ai":True})
+        self.assertEqual(review["mode"],"rules")
+        send.assert_not_called()
+
     def test_expired(self):
         self.assertEqual(self.call("analyze", {"text":"Deadline: 2020-03-04"})["decision"], "No bid")
 
     @patch.dict(os.environ, {"OPENAI_API_KEY":"fake"})
     @patch("engine._model_quotes",return_value={"budget":"€5000"})
     def test_false_citation(self, model):
-        r = engine.analyze("No amount specified")
+        r = engine.analyze("No amount specified", {"use_ai":True})
         self.assertIsNone(r["fields"]["budget"]["value"])
         self.assertTrue(any("unsupported" in risk for risk in r["risks"]))
 
     @patch.dict(os.environ, {"OPENAI_API_KEY":"fake"})
     @patch("engine._model_quotes",side_effect=TimeoutError)
     def test_timeout(self, model):
-        r = engine.analyze("Payment: 45 days")
+        r = engine.analyze("Payment: 45 days", {"use_ai":True})
         self.assertEqual(r["mode"],"rules")
         self.assertEqual(r["fields"]["payment_days"]["value"],"45")

@@ -3,6 +3,10 @@ const i18n = (() => {
 // Non-DOM consumers use the original English messages.
 if(!document.createTreeWalker)return {set:(e,value)=>e.textContent=value,placeholder:()=> 'Unknown'};
 const ru = {
+  'Send the full text of all selected documents to OpenAI for this review only.':'Отправить полный текст всех выбранных документов в OpenAI только для этого разбора.',
+  'Server rules':'Правила сервера','Rules + OpenAI':'Правила + OpenAI',
+  'AI extraction unavailable. Showing local matches only.':'OpenAI недоступен. Показаны результаты проверки по правилам.',
+  'The server saves reviews. Use public or redacted documents.':'Сервер сохраняет разборы. Используйте открытые или обезличенные документы.',
   'New today':'Новые за сегодня','Pilot & sample':'Пилот и пример разбора','Privacy & terms':'Условия и данные',
   'Missing source word count':'Нет объёма в исходных словах','Buyer price unknown':'Нет цены заказчика',
   'Advance unknown':'Аванс не указан','Missing payment term':'Нет срока оплаты',
@@ -250,14 +254,16 @@ async function api(path,body){
     const id=response.headers.get('X-Pilot-Workspace');
     if(!/^[a-f0-9]{64}$/.test(id)||(workspaceId&&workspaceId!==id))throw Error('Reload to verify account.');
     workspaceId=id;
+    if(path==='history')el('aiOption').hidden=response.headers.get('X-Pilot-AI')!=='openai';
   }
   if(!response.ok) throw Error('Request failed ('+response.status+'). Check the file format and size.');
   if(path!=='feedback') return response.json();
 }
 function connect(ok){
   online=ok;
+  if(!ok){el('aiOption').hidden=true;el('useAI').checked=false}
   put('mode',ok?'Server connected':'Browser only · text and TXT');
-  put('privacy',ok?'The server saves reviews and may send content to OpenAI. Use public or redacted documents.':'Local pattern matching. Use one term per line. PDF and DOCX require the server.');
+  put('privacy',ok?'The server saves reviews. Use public or redacted documents.':'Local pattern matching. Use one term per line. PDF and DOCX require the server.');
   if(!ok&&location.hostname?.endsWith('chatgpt.site')){
     put('mode','PDF · DOCX · TXT');
     put('privacy','Select up to six public files (4 MiB total). Files stay on this device.');
@@ -274,7 +280,7 @@ function render(review){
   if(typeof workspace!=='undefined')workspace.onReview(review);
   const source=sources.get(review.id);
   if(el('meter'))el('meter').textContent=review.usage?'ID '+review.id+' · '+review.usage.ms+' ms · '+review.usage.characters+' chars':'';
-  put('kind',(source===sample?'Fictional example':'Translation tender')+' · '+review.mode);
+  put('kind',(source===sample?'Fictional example':'Translation tender')+' · '+(review.mode==='hybrid'?'Rules + OpenAI':review.mode==='rules'?'Server rules':review.mode));
   put('name',source===sample?'Technical manual · EN to DE':'Tender review');
   el('editor').hidden=true;
   el('edit').hidden=!source;
@@ -284,7 +290,7 @@ function render(review){
   put('terms','');
   for(const [key,[label]] of Object.entries(patterns)){
     const detail=add(el('terms'),'details');
-    const summary=add(detail,'summary',label);
+    const summary=add(detail,'summary',label+(review.fields[key].source==='openai'?' · OpenAI':''));
     if(review.fields[key].value)add(summary,'strong').textContent=review.fields[key].value;
     else add(summary,'strong','Unconfirmed');
     if(review.fields[key].evidence)add(detail,'blockquote').textContent=(review.fields[key].documents?.length?'#'+review.fields[key].documents.join(', ')+' · ':'')+review.fields[key].evidence;
@@ -359,6 +365,7 @@ function calculate(){
   }
 }
 function edit(text){
+  el('useAI').checked=false;
   el('editor').hidden=false;
   put('status','');
   el('source').value=text;
@@ -369,9 +376,11 @@ el('new').onclick=()=>{edit('');el('editor').scrollIntoView({block:'nearest'})};
 el('sample').onclick=()=>edit(sample);
 el('edit').onclick=()=>edit(sources.get(current.id));
 el('cancel').onclick=()=>{el('editor').hidden=true};
-el('upload').onchange=()=>{if(el('upload').files.length) el('source').value=''};
-el('source').oninput=()=>{el('upload').value=''};
+el('upload').onchange=()=>{el('useAI').checked=false;if(el('upload').files.length) el('source').value=''};
+el('source').oninput=()=>{el('useAI').checked=false;el('upload').value=''};
 el('run').onclick=async()=>{
+  const useAI=online&&!el('aiOption').hidden&&el('useAI').checked===true;
+  el('useAI').checked=false;
   const files=Array.from(el('upload').files||[]);
   let text=el('source').value.trim();
   el('run').disabled=true;
@@ -400,6 +409,7 @@ el('run').onclick=async()=>{
     if(text.length>80000)throw Error('Use up to 80,000 characters.');
     let review;
     if(online){
+      if(useAI)payload.use_ai=true;
       try{review=await api('analyze',payload)}
       catch(error){
         if(!text || !(error instanceof TypeError)) throw error;

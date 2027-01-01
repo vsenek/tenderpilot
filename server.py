@@ -119,6 +119,10 @@ def api(path, method, owner, body):
         return result
 
 
+def ai_available():
+    return os.getenv("PILOT_AI") == "1" and bool(os.getenv("OPENAI_API_KEY", "").strip())
+
+
 def prepare(body):
     try:
         started=time.monotonic()
@@ -137,7 +141,11 @@ def prepare(body):
     if "\x00" in text:
         raise ValueError("Use readable text without NUL bytes.")
     text.encode("utf-8")
-    result = analyze(text, {"use_ai": os.getenv("PILOT_AI") == "1"})
+    requested = body.get("use_ai") is True
+    enabled = requested and ai_available()
+    result = analyze(text, {"use_ai": enabled}, documents=parts)
+    if requested and not enabled:
+        result["risks"].append("AI extraction unavailable. Showing local matches only.")
     enrich(result,parts,time.monotonic()-started)
     result["id"] = secrets.token_hex(16)
     return result
@@ -216,6 +224,8 @@ def application(env, start_response):
             if not owner:
                 owner = local_owner(env, headers)
             headers.append(("X-Pilot-Workspace", owner))
+            if path == "/api/history" and method == "GET" and ai_available():
+                headers.append(("X-Pilot-AI", "openai"))
             body = {}
             if method == "POST":
                 size = int(env.get("CONTENT_LENGTH") or "0")
