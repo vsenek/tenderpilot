@@ -1,7 +1,7 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, main]
+    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, agent/cash-canary-20270101, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -149,7 +149,7 @@ jobs:
           if docker exec -e PILOT_BACKUP_MARKER=/data/missing tp-monitor python monitor.py private; then exit 1; fi
 
   offline_agent_qa:
-    if: github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/agent/cash-canary-20270101' || github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
