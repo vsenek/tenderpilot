@@ -1,14 +1,14 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, main]
+    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       PILOT_AI: '0'
       PILOT_TED: '0'
@@ -43,6 +43,15 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright@1.62.0
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Known-defect autonomous loop canary (fixture roles, real checks)
+        run: python tools/pilot_flow/canary.py "$RUNNER_TEMP/agent-canary"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autonomous-canary
+          path: ${{ runner.temp }}/agent-canary
+          retention-days: 7
+          if-no-files-found: warn
       - name: Test hosted radar, sample and multi-document import
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund pdfjs-dist@5.6.205

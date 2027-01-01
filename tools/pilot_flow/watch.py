@@ -1,0 +1,54 @@
+"""One scheduling tick: daily new audit, hourly resume of pending same-source work."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import autonomous as a
+import run
+import session as s
+
+TERMINAL = {'AUTONOMOUS_REVIEWED','BLOCK_ATTEMPT_BUDGET','BLOCK_CALL_BUDGET'}
+
+
+def main():
+    os.umask(0o077)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('state',type=Path)
+    parser.add_argument('--qa-image',required=True)
+    parser.add_argument('--live',action='store_true')
+    args=parser.parse_args()
+    s.require(args.live and not run.nested(os.environ), 'explicit standalone live authorization required')
+    s.require(not args.state.is_symlink(),'unsafe state')
+    state=args.state.resolve()
+    s.require(not state.is_relative_to(s.ROOT),'state must be outside checkout')
+    state.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with a.lock(state):
+        source=s.fingerprint(s.baseline())
+        today=datetime.now(timezone.utc).date().isoformat()
+        last_path=state/'current.json'
+        last=a.load(state,'current.json') if last_path.exists() else {}
+        requested=source[:16]+'-'+today
+        if last.get('source')==source:
+            old=state/last['job']
+            s.require(old.parent==state,'invalid job reference')
+            result=a.load(old,'report.json') if (old/'report.json').exists() else {}
+            if result.get('status') not in TERMINAL:
+                requested=last['job']
+            elif last['job']==requested:
+                print(json.dumps(dict(status='ALREADY_CHECKED',result=result.get('status'),source=source)))
+                return 0
+        a.atomic(last_path,dict(source=source,job=requested))
+        result=subprocess.run([sys.executable,'-B',str(Path(a.__file__).resolve()),
+                    str(state/requested),'--qa-image',args.qa_image,'--live'], cwd=s.ROOT)
+        return result.returncode
+
+
+if __name__=='__main__':
+    try: sys.exit(main())
+    except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError) as exc:
+        print('BLOCK',type(exc).__name__,file=sys.stderr)
+        sys.exit(1)

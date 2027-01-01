@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 UI = tuple('public/' + f for f in ('index.html', 'app.js', 'radar.js', 'styles.css'))
 FILES = UI + tuple('''qa/browser.cjs qa/assets.py qa/cash.cjs qa/scenario.cjs checks.cjs
-qa/ungm.json commercial.py test_launch.py public/pilot.js public/pilot.html public/legal.html public/pilot.css launch-tests.mjs
+qa/ungm.json qa/profile.cjs pricing-regression.cjs monitor.py test_monitor.py commercial.py test_launch.py public/pilot.js public/pilot.html public/legal.html public/pilot.css launch-tests.mjs
 smoke.cjs deadline-tests.mjs worker.mjs engine.py maintenance.py server.py test_pilot.py test_feed_mail.py test_server.py browser_check.py test_journey.py feed.py outreach_preview.py evaluate.py
 evals.json requirements.txt tools/pilot_flow/session.py'''.split())
 STAGES = [('owner',), ('scout', 'architect', 'designer', 'tester'), ('builder',),
@@ -37,12 +37,12 @@ DUTIES = {
 SHOTS = {f'{w}-{v}.png': w for w in (360, 390, 768, 1440)
          for v in ('profile', 'card', 'radar', 'case', 'review')}
 PYTHON = [sys.executable, '-B', '-s']
-CHECKS = {'assets': PYTHON + ['qa/assets.py'], 'unit': PYTHON + ['-m', 'unittest', 'test_pilot', 'test_server', 'test_feed_mail', 'test_journey', 'test_launch'],
+CHECKS = {'assets': PYTHON + ['qa/assets.py'], 'unit': PYTHON + ['-m', 'unittest', 'test_pilot', 'test_server', 'test_feed_mail', 'test_journey', 'test_launch', 'test_monitor'],
           'extraction': PYTHON + ['evaluate.py'], 'ui': ['node', '--check', 'public/app.js'],
           'syntax': ['node', '--check', 'qa/browser.cjs'],
           **{f: ['node', '--permission', '--allow-fs-read=.', f] for f in
-             ('checks.cjs', 'smoke.cjs', 'launch-tests.mjs', 'deadline-tests.mjs', 'qa/cash.cjs', 'qa/scenario.cjs')},
-          'browser': ['node', 'qa/browser.cjs'], 'server_browser': PYTHON + ['browser_check.py']}
+             ('checks.cjs', 'smoke.cjs', 'launch-tests.mjs', 'deadline-tests.mjs', 'pricing-regression.cjs', 'qa/cash.cjs', 'qa/scenario.cjs')},
+          'browser': ['node', 'qa/browser.cjs'], 'profile_browser': ['node', 'qa/profile.cjs'], 'server_browser': PYTHON + ['browser_check.py']}
 
 
 def require(ok, message):
@@ -149,7 +149,7 @@ def check(files, out):
                 process = subprocess.run(cmd + ([str(out)] if name == 'browser' else []),
                                          cwd=path, env=env, timeout=100, capture_output=True)
                 results[name] = 'PASS' if process.returncode == 0 else 'BLOCK'
-                if name == 'browser' and process.returncode:
+                if name in ('browser', 'profile_browser', 'server_browser') and process.returncode:
                     for hint in ('BROWSER_NOT_FOUND', 'SIGABRT', 'Cannot find module', 'launch:', 'overflow', 'sandbox'):
                         if hint.encode() in process.stderr:
                             results[name] = 'BLOCK ' + hint
