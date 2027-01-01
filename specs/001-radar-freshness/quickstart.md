@@ -1,0 +1,2 @@
+# Verify
+At repo root: `node deadline-tests.mjs`, `node build.mjs` and (with CI browser dependencies and parser assets) `PILOT_PARSERS=1 node build.mjs; python qa/radar_freshness.py`. Run existing verification workflow for regression evidence. Browser tests intercept requests; no real user, mail, payment or external data. To resume in Codex, set SPECIFY_FEATURE_DIRECTORY=specs/001-radar-freshness or select it via the local .specify/feature.json pointer.

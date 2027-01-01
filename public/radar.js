@@ -20,6 +20,14 @@ function deadlineStamp(n){
   const date=Date.parse(m[1]+'T00:00:00Z'),stamp=Date.parse(n.day);
   return Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===m[1]&&Number.isFinite(stamp)?stamp:null;
 }
+// Match the existing 15-minute window and monitor's five-minute clock tolerance.
+function feedIsFresh(data,now=Date.now()){
+  if(!Array.isArray(data?.rows)||data.stale)return false;
+  const at=deadlineStamp({day:data.at});
+  if(at===null)return false;
+  const age=now-at;
+  return age>=-300000&&age<900000;
+}
 // Use integer cents, thousandths of a euro per word and tenths of a percent.
 function validNumber(x,min,max,scale=1){
   return Number.isFinite(x)&&x>=min&&x<=max&&Math.round(x*scale)/scale===x;
@@ -81,7 +89,7 @@ function assess(n,p,values,now=Date.now()){
   if(reasons.length){status='Excluded';group='blocked';priority=6}
   return {terms,...money,fit,exact:matches.length>0,status,group,priority,reasons,warnings,cutoff};
 }
-if(typeof module!=='undefined')module.exports={forecast,assess,examples,notices,defaults};
+if(typeof module!=='undefined')module.exports={forecast,assess,examples,notices,defaults,feedIsFresh};
 else initialize();
 function startRadar(){
   const $=id=>document.getElementById(id);
@@ -140,6 +148,7 @@ function startRadar(){
   function draw(){
     drawnAt=Date.now();
     if(fresh)markNew();
+    else{const opt=$('filter').querySelector('[value=today]');if(opt)i18n.set(opt,'New today · 0');}
     i18n.set($('agency'),profile.name+' · '+profile.pairs+' · '+profile.target+'% target');
     i18n.set($('basis'),demo?'Sample values only.':'Unpriced work uses your €'+profile.sell.toFixed(3)+'/word rate when volume is known. Minimum volume is a planning threshold for written translation. Expand a notice to enter your own figures.');
     const filter=$('filter').value;
@@ -239,23 +248,29 @@ function startRadar(){
       d.querySelector('.values').oninput();
     }
   }
+  const archiveLabel='UNGM archive · 31 Dec 2026 · ';
+  function showFeedStatus(unavailable=false){
+    const stamp=deadlineStamp({day:live.at});
+    const snapshot=stamp===null?'':' · Cached TED · '+live.rows.length+' · '+new Date(stamp).toISOString();
+    if(unavailable)i18n.set($('feed'),archiveLabel+'TED unavailable'+snapshot);
+    else i18n.set($('feed'),archiveLabel+(fresh?'TED live':'Cached TED')+' · '+live.rows.length+' · '+new Date(stamp).toISOString());
+  }
   async function refresh(){
     lastCheck=Date.now();
     $('refresh').disabled=true;
     i18n.set($('feed'),'Checking TED for translation and interpreting notices…');
-    const info='UNGM archive · 31 Dec 2026 · ';
     try{
       const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(22000)});
       if(!response.ok)throw Error((await response.json()).error);
       const data=await response.json();
-      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||!Number.isFinite(Date.parse(data.at)))throw Error();
-      fresh=!data.stale&&Math.abs(Date.now()-Date.parse(data.at))<900000;
+      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||deadlineStamp({day:data.at})===null)throw Error();
+      fresh=feedIsFresh(data);
       live=data;save('feed',live);
-      i18n.set($('feed'),info+(fresh?'TED':'Cached TED')+' ('+live.rows.length+') · '+new Date(live.at).toISOString());
+      showFeedStatus();
       if(!demo)redraw();
     }catch(error){
       fresh=false;
-      i18n.set($('feed'),info+'TED unavailable'+(live.at?' · Cached TED · '+live.at:''));
+      showFeedStatus(true);
       if(!demo)redraw();
     }finally{$('refresh').disabled=false}
   }
@@ -356,9 +371,9 @@ function startRadar(){
   setInterval(()=>{
     if(!document.hidden&&!demo&&!$('refresh').hidden&&!$('refresh').disabled&&
        (Date.now()-lastCheck>= (fresh?900000:300000)||dayKey()!==new Date(lastCheck).toLocaleDateString('sv-SE')))refresh();
-    if(fresh&&Date.now()-Date.parse(live.at)>=900000){
+    if(fresh&&!feedIsFresh(live)){
       fresh=false;
-      i18n.set($('feed'),'Cached TED · '+live.at);
+      showFeedStatus();
       if(!demo)redraw();
     }
     if($('radarView').hidden||demo)return;

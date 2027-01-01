@@ -1,7 +1,7 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, pilot/design-staging-20270101, main]
+    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, pilot/design-staging-20270101, pilot/speckit-trial-20270101, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,8 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright@1.62.0
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Radar freshness browser acceptance
+        run: python qa/radar_freshness.py
       - name: Known-defect autonomous loop canary (fixture roles, real checks)
         run: python tools/pilot_flow/canary.py "$RUNNER_TEMP/agent-canary"
       - uses: actions/upload-artifact@v4
