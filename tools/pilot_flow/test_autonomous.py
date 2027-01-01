@@ -37,6 +37,8 @@ class AutonomousTest(unittest.TestCase):
     def fake_ask(self, job, role, packet):
         self.calls.append(role)
         answer = dict(packet=packet['packet'], status='PASS', note='Fixture only')
+        if role == 'owner':
+            answer['scope'] = 'review' if packet['data']['review_only'] else 'localized_fix'
         if role == 'builder':
             answer['edits'] = [] if packet['data']['review_only'] else [
                 dict(file=s.UI[2], before=self.bug, after=self.fixed)]

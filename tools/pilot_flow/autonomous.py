@@ -15,6 +15,7 @@ import uuid
 import run
 import handoff
 import session as s
+import planning
 
 TASK = ('Inspect all TenderPilot journeys, cash, exact deadlines, import, profile and RU EN UI. '
         'Verify actual results before accepting. Only the four UI files may change. '
@@ -172,20 +173,22 @@ def report(job, status, base, **kw):
     return obj
 
 
-def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS):
+def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS, planning_mode="auto"):
     """Production driver and fixture test share orchestration; fixture verdicts never imply live acceptance."""
     s.require(backend in ('codex_cli', 'fixture'), 'unknown backend')
     s.require(1 <= max_attempts <= MAX_ATTEMPTS, 'invalid attempt budget')
+    s.require(planning_mode in planning.MODES, 'invalid planning mode')
     job.mkdir(mode=0o700, parents=True, exist_ok=True)
     started = time.monotonic()
     with lock(job):
         if (job / 'cycle.json').exists():
             state = load(job, 'cycle.json')
-            s.require(state['baseline'] == s.fingerprint(base) and state['backend'] == backend,
+            s.require(state['baseline'] == s.fingerprint(base) and state['backend'] == backend and
+                      state.get('planning', 'auto') == planning_mode,
                       'source or backend changed; create a fresh job')
         else:
             state = dict(baseline=s.fingerprint(base), backend=backend, calls=0, attempt=0,
-                         reason=None, complete=False)
+                         reason=None, complete=False, planning=planning_mode)
             atomic(job / 'cycle.json', state)
         if state['complete']:
             return load(job, 'report.json')
@@ -203,17 +206,27 @@ def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS):
             idx = state['attempt']
             attempt = job / f'attempt-{idx+1}'
             review_only = state['reason'] == 'baseline checks passed'
+            attempt_mode = 'spec-kit' if state.get('requires_spec_kit') else planning_mode
             if not attempt.exists():
                 attempt.mkdir()
-                s.write(attempt / 'session.json', s.encode(dict(task=task_text(state['reason']),
-                        review_only=review_only, baseline=s.fingerprint(base))))
+                s.write(attempt / 'session.json', s.encode(s.session_config(task_text(state['reason']), review_only, base, attempt_mode)))
             elif not (attempt / 'session.json').exists():
-                s.write(attempt / 'session.json', s.encode(dict(task=task_text(state['reason']),
-                        review_only=review_only, baseline=s.fingerprint(base))))
+                s.write(attempt / 'session.json', s.encode(s.session_config(task_text(state['reason']), review_only, base, attempt_mode)))
             while True:
                 files, pending, result = s.replay(attempt, base)
+                if result == 'SPEC_KIT_HANDOFF':
+                    # Once chosen, do not downgrade this repair on a later retry.
+                    if not state.get('requires_spec_kit'):
+                        state['requires_spec_kit'] = True
+                        atomic(job / 'cycle.json', state)
+                    return report(job, 'PAUSED_SPEC_KIT', base, backend=backend, calls=state['calls'],
+                                  attempt=idx+1, planning_route='spec-kit', skills=list(planning.SKILLS))
                 if result.startswith('BLOCK'):
                     reason = failed_reason(attempt, result)
+                    # A review may demand stricter planning, never relax it.
+                    if result != 'BLOCK owner' and 'SPEC_KIT_REQUIRED' in reason:
+                        state['requires_spec_kit'] = True
+
                     if result == 'BLOCK privacy' or 'outside scope' in reason.lower():
                         return report(job, 'BLOCK_SCOPE', base, backend=backend, reason=reason,
                                       calls=state['calls'])
@@ -230,7 +243,9 @@ def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS):
                     else:
                         s.write(patch, diff.encode())
                     obj = report(job, status, base, candidate=s.fingerprint(files), patch=bool(diff),
-                                 backend=backend, attempts=idx+1, calls=state['calls'])
+                                 backend=backend, attempts=idx+1, calls=state['calls'],
+                                 planning_route=planning.route(load(attempt, 'owner.json')['scope'],
+                                                               load(attempt,'session.json').get('planning','auto'), review_only))
                     state['complete'] = True
                     atomic(job / 'cycle.json', state)
                     return obj
@@ -276,6 +291,7 @@ def main():
     parser.add_argument('job', type=Path)
     parser.add_argument('--qa-image', required=True)
     parser.add_argument('--seccomp-profile',type=Path)
+    parser.add_argument('--planning', choices=planning.MODES, default='auto')
     parser.add_argument('--live', action='store_true', help='Explicitly authorize use of signed-in standalone Codex CLI')
     args = parser.parse_args()
     s.require(args.live, 'live agent invocation must be explicitly enabled')
@@ -302,7 +318,7 @@ def main():
         else:
             s.write(path,s.encode(environment))
     obj = coordinate(job, base, lambda files, out: docker_check(args.qa_image, files, out, seccomp),
-                     run.ask, 'codex_cli')
+                     run.ask, 'codex_cli', planning_mode=args.planning)
     if obj['status']=='AUTONOMOUS_REVIEWED' and obj.get('patch'):
         attempt=job / f"attempt-{obj['attempts']}"
         candidate, _, result=s.replay(attempt, base)

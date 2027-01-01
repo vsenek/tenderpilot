@@ -45,8 +45,10 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
       - name: Radar freshness browser acceptance
         run: python qa/radar_freshness.py
-      - name: Known-defect autonomous loop canary (fixture roles, real checks)
-        run: python tools/pilot_flow/canary.py "$RUNNER_TEMP/agent-canary"
+      - name: Known-defect canaries on both planning routes (fixture roles, real checks)
+        run: |
+          python tools/pilot_flow/canary.py "$RUNNER_TEMP/agent-canary/direct"
+          python tools/pilot_flow/canary.py "$RUNNER_TEMP/agent-canary/spec-kit" --planning spec-kit
       - uses: actions/upload-artifact@v4
         if: always()
         with:

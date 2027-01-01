@@ -19,7 +19,7 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(list(pending), ['owner'])
         self.assertNotIn('ui', pending['owner']['data'])
         s.write(self.job / 'owner.json', s.encode(dict(packet=pending['owner']['packet'],
-                                                       status='BLOCK', note='Missing criteria')))
+                                                       status='BLOCK', note='Missing criteria',scope='uncertain')))
         self.assertEqual(s.replay(self.job, self.base)[2], 'BLOCK owner')
         with self.assertRaises(ValueError):
             s.replay(self.job, {**self.base, s.UI[1]: b'changed'})
@@ -30,6 +30,8 @@ class SessionTest(unittest.TestCase):
             self.assertEqual(tuple(pending), stage)
             for role, p in pending.items():
                 answer = dict(packet=p['packet'], status='PASS', note='Synthetic unit fixture')
+                if role == 'owner':
+                    answer['scope'] = 'review'
                 if role == 'builder':
                     answer['edits'] = []
                     s.copy_files(self.base, self.job / 'candidate')

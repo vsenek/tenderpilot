@@ -10,6 +10,7 @@ import sys
 import autonomous as a
 import run
 import session as s
+import planning
 
 TERMINAL = {'AUTONOMOUS_REVIEWED','BLOCK_ATTEMPT_BUDGET','BLOCK_CALL_BUDGET','BLOCK_SCOPE'}
 
@@ -36,6 +37,7 @@ def main():
     parser.add_argument('--qa-image',required=True)
     parser.add_argument('--seccomp-profile',type=Path)
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--planning',choices=planning.MODES,default='auto')
     args=parser.parse_args()
     s.require(args.live and not run.nested(os.environ), 'explicit standalone live authorization required')
     s.require(not args.state.is_symlink(),'unsafe state')
@@ -60,7 +62,7 @@ def main():
             return 0
         a.atomic(last_path,dict(source=source,job=requested))
         cmd=[sys.executable,'-B',str(Path(a.__file__).resolve()),
-                    str(state/requested),'--qa-image',args.qa_image,'--live']
+                    str(state/requested),'--qa-image',args.qa_image,'--live','--planning',args.planning]
         if args.seccomp_profile:
             cmd.extend(['--seccomp-profile',str(args.seccomp_profile.resolve())])
         result=subprocess.run(cmd,cwd=s.ROOT)

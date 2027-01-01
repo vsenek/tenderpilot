@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import session as s
+import planning
 
 TASK = ('Проверить RU/EN, профиль бюро, сроки, импорт трёх форматов на сервере, '
         'прибыль и кассовый разрыв, историю и мобильную версию по двум сценариям. '
@@ -24,7 +25,9 @@ def nested(env):
 
 def invoke(*args, answer=None):
     cmd = [sys.executable, '-B', str(Path(s.__file__).resolve()), *map(str,args)]
-    sp.run(cmd, input=answer, cwd=s.ROOT, check=True)
+    result = sp.run(cmd, input=answer, cwd=s.ROOT)
+    if result.returncode != 0 and not (result.returncode == 2 and args[0] == 'submit'):
+        raise sp.CalledProcessError(result.returncode, cmd)
 
 
 def ask(job, role, packet):
@@ -35,6 +38,9 @@ def ask(job, role, packet):
     schema = dict(type='object', additionalProperties=False,
                   properties=dict(packet=dict(type='string'), status=dict(type='string',enum=['PASS','BLOCK']),
                                   note=dict(type='string')), required=['packet','status','note'])
+    if role == 'owner':
+        schema['properties']['scope'] = dict(type='string', enum=list(planning.SCOPES))
+        schema['required'].append('scope')
     if role == 'builder':
         review = packet.get('data', {}).get('review_only', True)
         edit = dict(type='object', additionalProperties=False,
@@ -84,16 +90,25 @@ def ask(job, role, packet):
         return s.encode(answer)
 
 
-def run(job, ci=None, receipt=None, handoff=False):
+def run(job, ci=None, receipt=None, handoff=False, task=None, planning_mode=None):
     s.require(not job.is_symlink(), 'unsafe job')
     job = job.resolve()
     s.require(not job.is_relative_to(s.ROOT), 'keep private review outside the checkout')
     s.require(bool(ci)==bool(receipt), 'provide both CI directory and receipt')
     if not job.exists():
-        invoke('init',job,TASK,'--review-only')
-    s.require(json.loads(s.read(job,'session.json'))['review_only'] is True, 'review only')
+        invoke('init',job,task or TASK,'--review-only','--planning',planning_mode or 'auto')
+    config=json.loads(s.read(job,'session.json'))
+    s.require(config['review_only'] is True, 'review only')
+    s.require(task is None or config['task']==task, 'task changed; use a new job')
+    s.require(planning_mode is None or config.get('planning','auto')==planning_mode,
+              'planning mode changed; use a new job')
     while True:
         _, pending, state = s.replay(job,s.baseline())
+        if state=='SPEC_KIT_HANDOFF':
+            # Real skills run in the current coordinator session, never in the restricted role process.
+            print('SPEC_KIT_HANDOFF', *planning.SKILLS)
+            print('Prepare four reviewed artifacts; then run session.py spec JOB and resume.')
+            return 2
         if state!='PENDING':
             print(state)
             return 0 if state=='SESSION_REVIEWED' else 1
@@ -107,7 +122,8 @@ def run(job, ci=None, receipt=None, handoff=False):
                     s.require(s.read(job,target.name).rstrip()==s.encode(packet),'stale packet')
                 else:
                     s.write(target,s.encode(packet))
-            print('SESSION_HANDOFF',*pending)
+            routes={p.get('data',{}).get('planning_route') for p in pending.values()}-{None}
+            print('SESSION_HANDOFF',*pending,*['route='+x for x in sorted(routes)])
             return 2
         role = next(iter(pending))
         print('Reviewing',role,flush=True)
@@ -129,6 +145,8 @@ if __name__ == '__main__':
     parser.add_argument('--ci',type=Path)
     parser.add_argument('--receipt')
     parser.add_argument('--handoff',action='store_true')
+    parser.add_argument('--task',help='Use a de-identified review task instead of the default audit')
+    parser.add_argument('--planning',dest='planning_mode',choices=planning.MODES)
     try:
         sys.exit(run(**vars(parser.parse_args())))
     except (ValueError, KeyError, TypeError, OSError, sp.CalledProcessError) as e:
