@@ -4,6 +4,7 @@ from http.client import HTTPException
 import json
 import os
 import re
+import stat
 from urllib.request import Request, urlopen
 
 LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish".split(),
@@ -88,6 +89,26 @@ def _value(name, clause):
     return clause
 
 
+SECRET_PATH = "/run/secrets/openai.key"
+
+
+def model_key():
+    """Only local development may use a process environment credential."""
+    if os.getenv("PILOT_MODE", "local") == "local":
+        return os.getenv("OPENAI_API_KEY", "").strip()
+    try:
+        fd = os.open(SECRET_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as secret:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                    or stat.S_IMODE(info.st_mode) != 0o400 or info.st_size > 1024):
+                return ""
+            value = secret.read(1025).decode("ascii").rstrip("\r\n")
+            return value if re.fullmatch(r"[!-~]{20,1024}", value) else ""
+    except (OSError, UnicodeError):
+        return ""
+
+
 def _model_quotes(text, key):
     # The model can only select quotations. Numeric values and decisions are derived locally.
     schema = {
@@ -109,7 +130,8 @@ def _model_quotes(text, key):
                             "schema": schema}},
     }
     request = Request("https://api.openai.com/v1/responses", json.dumps(payload).encode(),
-                      {"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+                      {"Content-Type": "application/json"})
+    request.add_unredirected_header("Authorization", f"Bearer {key}")
     with urlopen(request, timeout=25) as response:
         result = json.load(response)
     if result["status"] != "completed":
@@ -149,8 +171,8 @@ def analyze(text, profile=None, *, documents=None):
             if value and any(clause in doc for doc in documents):
                 candidates[name].setdefault(value, clause)
 
-    key = os.getenv("OPENAI_API_KEY")
-    if key and profile.get("use_ai") is True:
+    key = model_key() if profile.get("use_ai") is True else ""
+    if key:
         try:
             quotes = _model_quotes(text, key)
             mode = "hybrid"

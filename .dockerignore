@@ -10,3 +10,12 @@
 !public/**
 
 !commercial.py
+
+**/secrets/
+**/*.key
+**/*.pem
+**/.env*
+**/*.env
+secrets/
+*.key
+*.pem

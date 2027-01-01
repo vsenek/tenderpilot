@@ -20,7 +20,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 from wsgiref.simple_server import make_server
 
-from engine import analyze
+from engine import analyze, model_key
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = os.getenv("PILOT_DB", str(ROOT / "pilot.sqlite3"))
@@ -88,7 +88,7 @@ def api(path, method, owner, body):
         from feed import get_feed
         return get_feed()
     if path == "/api/analyze" and method == "POST":
-        result = prepare(body)
+        result = prepare(body, owner=owner)
     with database(DATABASE) as db:
         purge(db)
         if path == "/api/delete" and method == "POST":
@@ -119,11 +119,17 @@ def api(path, method, owner, body):
         return result
 
 
-def ai_available():
-    return os.getenv("PILOT_AI") == "1" and bool(os.getenv("OPENAI_API_KEY", "").strip())
+def ai_available(owner):
+    if os.getenv("PILOT_AI") != "1":
+        return False
+    if os.getenv("PILOT_MODE", "local") != "local":
+        user = os.getenv("PILOT_AI_USER", "")
+        if not user or owner != hashlib.sha256(("tenant:" + user).encode()).hexdigest():
+            return False
+    return bool(model_key())
 
 
-def prepare(body):
+def prepare(body, *, owner=None):
     try:
         started=time.monotonic()
         files=body.get("attachments", [body])
@@ -142,7 +148,7 @@ def prepare(body):
         raise ValueError("Use readable text without NUL bytes.")
     text.encode("utf-8")
     requested = body.get("use_ai") is True
-    enabled = requested and ai_available()
+    enabled = requested and ai_available(owner)
     result = analyze(text, {"use_ai": enabled}, documents=parts)
     if requested and not enabled:
         result["risks"].append("AI extraction unavailable. Showing local matches only.")
@@ -224,7 +230,7 @@ def application(env, start_response):
             if not owner:
                 owner = local_owner(env, headers)
             headers.append(("X-Pilot-Workspace", owner))
-            if path == "/api/history" and method == "GET" and ai_available():
+            if path == "/api/history" and method == "GET" and ai_available(owner):
                 headers.append(("X-Pilot-AI", "openai"))
             body = {}
             if method == "POST":

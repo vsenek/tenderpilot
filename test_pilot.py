@@ -1,5 +1,7 @@
 import base64
 import io
+import hashlib
+from pathlib import Path
 import json
 import os
 import tempfile
@@ -84,6 +86,34 @@ class Pilot(unittest.TestCase):
         review = self.call("analyze", {"text":"Payment: 45 days","use_ai":True})
         self.assertEqual(review["mode"],"rules")
         send.assert_not_called()
+
+    @patch.dict(os.environ, {"PILOT_MODE":"pilot", "PILOT_AI":"1", "PILOT_AI_USER":"owner",
+                             "OPENAI_API_KEY":"ignored", "PILOT_USERS":json.dumps({"owner":"a"*32,"guest":"b"*32})})
+    @patch("engine.urlopen")
+    def test_private_secret(self, send):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "openai.key"
+            with patch.object(engine, "SECRET_PATH", str(path)):
+                owner = hashlib.sha256(b"tenant:owner").hexdigest()
+                guest = hashlib.sha256(b"tenant:guest").hexdigest()
+                self.assertFalse(server.ai_available(owner))
+                secret = "synthetic-private-value-only"
+                path.write_text(secret)
+                path.chmod(0o644)
+                self.assertFalse(server.ai_available(owner))
+                path.chmod(0o400)
+                self.assertTrue(server.ai_available(owner))
+                self.assertFalse(server.ai_available(guest))
+                body = {"text":"Budget: €3000", "use_ai":True, "owner":owner}
+                server.api("/api/analyze", "POST", guest, body)
+                send.assert_not_called()
+                send.side_effect = TimeoutError(secret)
+                result = server.api("/api/analyze", "POST", owner, body)
+                request = send.call_args.args[0]
+                self.assertEqual(request.get_header("Authorization"), "Bearer " + secret)
+                self.assertNotIn(secret, json.dumps(result))
+                self.assertNotIn(secret, json.dumps(server.api("/api/history", "GET", owner, {})))
+                self.assertEqual(result["mode"], "rules")
 
     def test_expired(self):
         self.assertEqual(self.call("analyze", {"text":"Deadline: 2020-03-04"})["decision"], "No bid")
