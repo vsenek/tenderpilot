@@ -1,7 +1,16 @@
 const form=document.querySelector('form'),result=document.querySelector('#result');
+const reference=document.querySelector('#reference'),code=document.querySelector('#referenceCode'),copyStatus=document.querySelector('#copyStatus');
+document.querySelector('#copyReference').onclick=async()=>{
+  code.focus();code.select();
+  try{
+    await navigator.clipboard.writeText(code.value);
+    copyStatus.textContent='Reference copied.';
+  }catch{copyStatus.textContent='Reference selected. Copy it using your browser.';}
+};
 let last='',ref='';
 form.onsubmit=async e=>{
   e.preventDefault();
+  reference.hidden=true;code.value="";copyStatus.textContent="";
   const {pair,plan}=Object.fromEntries(new FormData(form));
   if(last!==pair+plan){last=pair+plan;ref=crypto.randomUUID().replaceAll('-','')}
   const lot=['EN-AR','EN-FR','EN-ES','EN-RU','EN-ZH','AR-EN','FR-EN'].indexOf(pair)+1;
@@ -12,8 +21,11 @@ form.onsubmit=async e=>{
   const button=form.querySelector('button');button.disabled=true;
   try{
     const r=await fetch('/api/sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair,plan,ref}),signal:AbortSignal.timeout(8000)});
-    if(!r.ok||!(await r.json()).ok)throw Error();
-    result.textContent+='\nRecorded · '+ref;
-  }catch{result.textContent+='\nRequest not recorded. Retry to register your interest.'}
+    if(!r.ok)throw Error();
+    const receipt=await r.json();
+    if(receipt.ok!==true||receipt.ref!==ref)throw Error();
+    result.textContent+='\nRecorded anonymous interest.';
+    code.value=receipt.ref;reference.hidden=false;
+  }catch{result.textContent+='\nNo receipt confirmed. Retry using the same options; no payment or booking was made.'}
   finally{button.disabled=false}
 };

@@ -13,7 +13,7 @@ def route(req):
     path=url[len(origin):].split('?')[0]
     if path=='/api/tenders':
         return req.fulfill(json={'at':datetime.now(timezone.utc).isoformat(),'rows':[dict(id='100-2027',title='Translation',buyer='Fixture',country='CY',note='Public',url='https://ted.europa.eu/',day='2099-01-01T10:00:00Z')]})
-    if path=='/api/sample':return req.fulfill(json={'ok':True})
+    if path=='/api/sample':return req.fulfill(json={'ok':True,'ref':req.request.post_data_json['ref']})
     if path not in assets:return req.abort()
     mime='text/javascript' if path.endswith('js') else 'text/css' if path.endswith('css') else 'text/html'
     req.fulfill(body=assets[path],content_type=mime+'; charset=utf-8')
@@ -22,8 +22,21 @@ with sync_playwright() as pw:
     page=browser.new_page(locale='en-US',viewport={'width':375,'height':810})
     page.route('**/*',route)
     page.goto(origin+'/pilot.html')
-    page.locator('button').click()
-    expect(page.locator('#result')).to_contain_text('Recorded')
+    page.get_by_role('button',name='Show my sample').click()
+    expect(page.locator('#result')).to_contain_text('Recorded anonymous interest')
+    expect(page.locator('#referenceCode')).to_be_visible()
+    reference=page.locator('#referenceCode').input_value()
+    assert len(reference)==32 and all(ch in '0123456789abcdef' for ch in reference)
+    assert page.locator('#referenceCode').get_attribute('readonly') is not None
+    page.locator('#copyReference').click()
+    expect(page.locator('#copyStatus')).to_contain_text('Reference')
+    page.unroute('**/*',route)
+    page.route('**/*',route)
+    page.route('**/api/sample',lambda req:req.fulfill(json={'ok':True,'ref':'bad'}))
+    page.get_by_role('button',name='Show my sample').click()
+    expect(page.locator('#result')).to_contain_text('No receipt confirmed')
+    expect(page.locator('#reference')).to_be_hidden()
+    page.unroute('**/api/sample')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.goto(origin+'/index.html#radar')
     expect(page.locator('#board details')).to_have_count(1)

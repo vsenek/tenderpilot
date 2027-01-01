@@ -105,12 +105,24 @@ async function intake(request,env,path){
   if(path!=='/api/sample'||request.method!=='POST'||request.headers.get('Origin')!==new URL(request.url).origin||
      request.headers.get('Content-Type')!=='application/json')return reply({},403);
   if(!(Number(request.headers.get('Content-Length'))>0&&Number(request.headers.get('Content-Length'))<=512))return reply({},413);
-  const {pair,plan,ref}=await request.json();
+  const raw=await request.text();
+  if(new TextEncoder().encode(raw).length>512)return reply({},413);
+  const input=JSON.parse(raw);
+  if(!input||typeof input!=='object'||Array.isArray(input)||
+     Object.keys(input).sort().join(',')!=='pair,plan,ref')return reply({},400);
+  const {pair,plan,ref}=input;
   if(!['EN-RU','EN-FR','EN-ES','EN-AR','EN-ZH','FR-EN','AR-EN'].includes(pair)||
      !['Starter','Professional','Sample'].includes(plan)||typeof ref!=='string'||!/^[a-f0-9]{32}$/.test(ref))return reply({},400);
-  const saved=await bucket.put('request/'+ref,'1',{onlyIf:{etagDoesNotMatch:'*'},customMetadata:{pair,plan}});
-  if(saved)await bucket.put('latest','1');
-  return reply({ok:true});
+  const key='request/'+ref;
+  const saved=await bucket.put(key,'1',{onlyIf:{etagDoesNotMatch:'*'},customMetadata:{pair,plan}});
+  const recorded=saved||await bucket.get(key);
+  if(recorded?.customMetadata?.pair!==pair||recorded?.customMetadata?.plan!==plan)
+    return reply({error:'Reference conflict'},409);
+  // A retry repairs a failed activity write, but does not refresh it for the same receipt.
+  const latest=await bucket.get('latest');
+  if(saved||!latest||latest.uploaded.getTime()<recorded.uploaded.getTime())
+    await bucket.put('latest','1');
+  return reply({ok:true,ref});
 }
 export default {async fetch(request,env={}){
   const path=new URL(request.url).pathname;

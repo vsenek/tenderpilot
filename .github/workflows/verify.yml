@@ -1,7 +1,7 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, main]
+    branches: [fix/ted-deadlines-browser-checks, fix/public-launch-acceptance, pilot/commercial-readiness, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -70,6 +70,63 @@ jobs:
         run: node qa/profile.cjs
       - name: Build pilot image
         run: docker build -t tenderpilot:check .
+      - name: Smoke test isolated parser in separate no-network container
+        run: |
+          set -eu
+          shared="$(mktemp -d)"
+          data="$(mktemp -d)"
+          uid="$(docker run --rm tenderpilot:check id -u)"
+          gid="$(docker run --rm tenderpilot:check id -g)"
+          sudo chown "$uid:$gid" "$shared" "$data"
+          trap 'docker rm -f tp-parser tp-api >/dev/null 2>&1 || true; sudo rm -rf "$shared" "$data"' EXIT
+          sudo chmod 700 "$shared" "$data"
+          docker run -d --name tp-parser --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --cap-drop ALL --security-opt no-new-privileges --memory 640m --pids-limit 32 \
+            --mount "type=bind,src=$shared,dst=/ipc" tenderpilot:check python parser_service.py /ipc/parser.sock
+          docker run -d --name tp-api --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --cap-drop ALL --security-opt no-new-privileges --memory 1g --pids-limit 80 \
+            -e PILOT_USERS="$(python -c 'import json,secrets;print(json.dumps({k:secrets.token_urlsafe(36) for k in ("probe","other")}))')" \
+            -e PILOT_AI=0 -e PILOT_TED=0 -e PILOT_PARSER_SOCKET=/ipc/parser.sock \
+            --mount "type=bind,src=$shared,dst=/ipc,readonly" --mount "type=bind,src=$data,dst=/data" tenderpilot:check
+          for i in {1..10}; do
+            if docker exec tp-api python monitor.py private; then break; fi
+            sleep 2
+          done
+          docker exec tp-api python monitor.py private
+          docker exec tp-parser python -c 'from pathlib import Path; assert not Path("/run/secrets/openai.key").exists() and not Path("/data/pilot.sqlite3").exists()'
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' tp-parser)" = none
+          docker exec -i tp-api python - <<'PYTHON'
+          import base64, io, json, os, zipfile
+          from http.client import HTTPConnection
+          users=json.loads(os.environ["PILOT_USERS"])
+          def call(path, user=None, body=None, status=200):
+              h={"Content-Type":"application/json"}
+              if user: h["Authorization"]="Basic "+base64.b64encode((user+":"+users[user]).encode()).decode()
+              c=HTTPConnection("127.0.0.1",8080,timeout=25)
+              c.request("POST" if body else "GET",path,json.dumps(body) if body else None,h)
+              r=c.getresponse(); raw=r.read(); assert r.status==status,(r.status,status)
+              result=json.loads(raw); headers=dict(r.getheaders());c.close()
+              return result,headers
+          b=io.BytesIO()
+          with zipfile.ZipFile(b,"w") as z:
+              z.writestr("word/document.xml",'<w:document xmlns:w="urn:test"><w:p><w:r><w:t>Payment: 45 days</w:t></w:r></w:p></w:document>')
+          payload={"filename":"public-fixture.docx","base64":base64.b64encode(b.getvalue()).decode()}
+          call("/api/history",status=401)
+          row,_=call("/api/analyze","probe",payload)
+          assert row["fields"]["payment_days"]["value"]=="45"
+          assert call("/api/history","other")[0]==[]
+          assert call("/api/delete","other",{"id":row["id"]})[0]["deleted"]==0
+          assert call("/api/delete","probe",{"id":row["id"]})[0]["deleted"]==1
+          PYTHON
+          docker stop tp-parser
+          docker exec -i tp-api python - <<'PYTHON'
+          import base64,json,os
+          from http.client import HTTPConnection
+          user="probe"; auth="Basic "+base64.b64encode((user+":"+json.loads(os.environ["PILOT_USERS"])[user]).encode()).decode()
+          c=HTTPConnection("127.0.0.1",8080,timeout=20)
+          c.request("POST","/api/analyze",json.dumps({"filename":"test.pdf","base64":"bm90LXBkZg=="}),{"Authorization":auth,"Content-Type":"application/json"})
+          r=c.getresponse(); assert r.status==400; assert "Isolated document parser unavailable" in r.read().decode()
+          PYTHON
       - name: Smoke test container health and backup alarm
         run: |
           set -eu

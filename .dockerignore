@@ -10,6 +10,8 @@
 !public/**
 
 !commercial.py
+!parser_rpc.py
+!parser_service.py
 
 **/secrets/
 **/*.key

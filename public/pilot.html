@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TenderPilot · Translation agency pilot</title><link rel="stylesheet" href="pilot.css"><script defer src="pilot.js"></script></head>
+<title>TenderPilot · Translation agency pilot</title><link rel="stylesheet" href="pilot.css?v=launch-acceptance"><script defer src="pilot.js?v=launch-acceptance"></script></head>
 <body><main>
 <nav><a class="brand" href="index.html#radar">TenderPilot</a><a href="#sample">Example</a><a href="#plans">Plans</a><a href="legal.html">Terms</a></nav>
 <section class="hero"><small>Translation agencies / Pilot</small>
@@ -17,12 +17,17 @@
 <p>Ask for the rate sheet, minimum order size and payment trigger. Recalculate for each language pair.</p></details></article>
 <section id="plans"><small>Proposed monthly pilot rates · EUR</small><h2>Choose how many notices to review</h2>
 <div class="grid"><article><h3>Starter</h3><strong>€49</strong> / month<p>Daily shortlist in the radar and up to 5 reviewed notices per month.</p></article><article><h3>Professional</h3><strong>€149</strong> / month<p>Up to 25 reviews per month with a separate eligibility and cash-flow check.</p></article></div>
-<p>No charge today. Paid access requires a separate written offer with applicable tax and service dates. No automatic renewal.</p></section>
+<p>Preview only. These are proposed prices, not an offer. Orders and payments are disabled until the seller and service terms are confirmed.</p></section>
 <article id="request"><small>Free sample · No account</small><h2>Check a language pair</h2>
 <form><label>Language direction<select name="pair"><option>EN-RU</option><option>EN-FR</option><option>EN-ES</option><option>EN-AR</option><option>EN-ZH</option><option>FR-EN</option><option>AR-EN</option></select></label>
 <label>Plan of interest<select name="plan"><option value="Sample">Free sample only</option><option>Starter</option><option>Professional</option></select></label>
-<p>We record the pair, plan, time and a random reference in the private pilot tracker. No email or documents required. Your result appears here. This does not subscribe you to emails.</p>
+<p>We record the language pair, plan, time and a random reference in a private inbox. No email or documents required. This is anonymous interest, not a contact request, booking or subscription. We cannot reply unless you later contact the operator through a confirmed business channel.</p>
 <button>Show my sample</button></form>
-<p id="result" role="status"></p></article>
+<p id="result" role="status"></p>
+<div id="reference" hidden><label for="referenceCode">Your anonymous reference</label>
+<input id="referenceCode" type="text" readonly autocomplete="off" spellcheck="false">
+<button id="copyReference" type="button">Copy reference</button>
+<p id="copyStatus" role="status"></p>
+<p>Keep this code if you want to discuss your sample later. For now, there is no verified business contact or paid signup. The code is not an account or a payment confirmation.</p></div></article>
 <footer><a href="legal.html">Privacy &amp; pilot terms</a> · <a href="index.html#radar">Agency workspace</a></footer>
 </main></body></html>

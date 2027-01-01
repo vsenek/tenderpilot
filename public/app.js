@@ -115,7 +115,7 @@ Object.assign(ru,{
 "Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
 "Submission deadline":"Срок подачи","Budget":"Бюджет","Payment term (days)":"Срок оплаты в днях","Penalties":"Штрафы","Eligibility":"Условия участия","Unconfirmed":"Нет подтверждения","No single supporting passage found.":"Не удалось найти однозначную цитату.",
 "Payment exceeds 30 days. Check the funding gap.":"Срок оплаты больше 30 дней. Проверьте кассовый разрыв.","Confirm the penalty trigger and cap.":"Уточните основания и предел штрафа.","Verify eligibility before preparing the bid.":"Перед подготовкой заявки проверьте условия участия.","Browser rules only. Check dates and terms against the full notice.":"Разбор выполнен в браузере. Сверьте даты и условия с полным текстом.",
-"Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
+"The isolated document parser is unavailable. Use readable text or TXT.":"Изолированный обработчик документов недоступен. Вставьте читаемый текст или выберите TXT.","Multiple lots. Select the applicable lot and terms before pricing.":"Несколько лотов. Выберите конкретный лот и его условия перед расчётом.","Framework value is not a guaranteed order or lot price. Confirm the actual scope.":"Стоимость рамочного соглашения не гарантирует заказ или цену лота. Уточните объём.","Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
 "Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
 "Loading…":"Загрузка…","History stores reviews. Save estimates to the radar in this browser to restore them.":"Чтобы восстановить расчёт, сохраните его в тендерах в этом браузере.","History clears on reload. Save estimates to the radar in this browser to restore them.":"История очистится при перезагрузке. Чтобы восстановить расчёт, сохраните его в тендерах в этом браузере.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
@@ -223,14 +223,14 @@ const patterns={
   penalties:['Penalties',/((?:penalt|штраф|неустойк).*)/i],
   requirements:['Eligibility',/((?:requirement|eligibility|требован).*)/i]
 };
-let online=false,current,scenario,workspaceId='';
+let online=false,current,scenario,workspaceId='',parserAvailable=false;
 const historyItems=[], sources=new Map();
 function local(text){
   const risks=[], fields={};
   for(const [key,[label,pattern]] of Object.entries(patterns)){
     const prefix=/number of words (?:to be translated is|are approximately)\s+([0-9., ]*\d)/i;
     const lines=text.split(/\r?\n/).filter(line=>key==='words'?
-      !/words?\s*(?:per|\/)\s*(?:day|hour|week)|слов\s+в\s+(?:день|час)/i.test(line)&&(pattern.test(line)||prefix.test(line)):pattern.test(line));
+      !/words?\s*(?:per|\/)\s*(?:day|hour|week|month|year)|слов\s+в\s+(?:день|час|неделю|месяц|год)/i.test(line)&&(pattern.test(line)||prefix.test(line)):pattern.test(line));
     const evidence=lines.length===1 ? lines[0] : null;
     let value=evidence ? (evidence.match(pattern)||evidence.match(prefix))[1].trim() : null;
     // Do not fill the planner with the last number of a range or a second lot.
@@ -241,6 +241,14 @@ function local(text){
     if(key==='words'&&value)value=value.replace(/[., ]/g,'');
     fields[key]={value,evidence};
     if(!value) risks.push('Confirm '+label.toLowerCase()+' in the original document.');
+  }
+  const lots=new Set(Array.from(text.matchAll(/\b(?:sub[ -]?)?lot[\s:–-]+(\d+(?:\.\d+)*)(?![\d.])/gi),m=>m[1].replace(/^0+(?=\d)/,'')));
+  if(lots.size>1){
+    for(const key of ['budget','words','payment_days'])fields[key]={value:null,evidence:null};
+    risks.push('Multiple lots. Select the applicable lot and terms before pricing.');
+  }else if(/\bframework agreement\b/i.test(text)&&fields.budget.value!==null){
+    fields.budget={value:null,evidence:null};
+    risks.push('Framework value is not a guaranteed order or lot price. Confirm the actual scope.');
   }
   if(+fields.payment_days.value>30) risks.push('Payment exceeds 30 days. Check the funding gap.');
   if(fields.penalties.value) risks.push('Confirm the penalty trigger and cap.');
@@ -254,14 +262,17 @@ async function api(path,body){
     const id=response.headers.get('X-Pilot-Workspace');
     if(!/^[a-f0-9]{64}$/.test(id)||(workspaceId&&workspaceId!==id))throw Error('Reload to verify account.');
     workspaceId=id;
-    if(path==='history')el('aiOption').hidden=response.headers.get('X-Pilot-AI')!=='openai';
+    if(path==='history'){
+      el('aiOption').hidden=response.headers.get('X-Pilot-AI')!=='openai';
+      parserAvailable=response.headers.get('X-Pilot-Parser')==='available';
+    }
   }
   if(!response.ok) throw Error('Request failed ('+response.status+'). Check the file format and size.');
   if(path!=='feedback') return response.json();
 }
 function connect(ok){
   online=ok;
-  if(!ok){el('aiOption').hidden=true;el('useAI').checked=false}
+  if(!ok){el('aiOption').hidden=true;el('useAI').checked=false;parserAvailable=false}
   put('mode',ok?'Server connected':'Browser only · text and TXT');
   put('privacy',ok?'The server saves reviews. Use public or redacted documents.':'Local pattern matching. Use one term per line. PDF and DOCX require the server.');
   if(!ok&&location.hostname?.endsWith('chatgpt.site')){
@@ -269,7 +280,8 @@ function connect(ok){
     put('privacy','Select up to six public files (4 MiB total). Files stay on this device.');
     el('upload').accept='.txt,.pdf,.docx';return;
   }
-  el('upload').accept=ok?'.txt,.pdf,.docx':'.txt';
+  el('upload').accept=ok&&parserAvailable?'.txt,.pdf,.docx':'.txt';
+  if(ok&&!parserAvailable)put('privacy','The isolated document parser is unavailable. Use readable text or TXT.');
 }
 function euroBudget(value){
   if(!value || !/^(?:(?:€|EUR|евро)\s*[\d., '  ]+|[\d., '  ]+\s*(?:€|EUR|евро))$/i.test(value)) return '';
@@ -392,6 +404,7 @@ el('run').onclick=async()=>{
       const attachments=[];
       for(const file of files){
         if(!/\.(?:txt|pdf|docx)$/i.test(file.name))throw Error('Choose TXT, PDF or DOCX.');
+        if(online&&!parserAvailable&&!/\.txt$/i.test(file.name))throw Error("The isolated document parser is unavailable. Use readable text or TXT.");
         if(!online||/\.txt$/i.test(file.name)){
           const value=await readPublicFile(file);
           if(!value.trim())throw Error('Check the document or paste its text.');
@@ -490,8 +503,8 @@ async function initialize(){
 }
 
 function languagePairs(text){
-  const codes='EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR'.split(' ');
-  const names='english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish'.split(' ');
+  const codes='EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR BG HR HU RO SL CS DA ET FI GA LV LT MT SK SV'.split(' ');
+  const names='english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish bulgarian croatian hungarian romanian slovenian czech danish estonian finnish irish latvian lithuanian maltese slovak swedish'.split(' ');
   const lookup=Object.fromEntries(names.map((n,i)=>[n,codes[i]]));
   Object.assign(lookup,{английского:'EN',английский:'EN',русского:'RU',русский:'RU',немецкого:'DE',немецкий:'DE',французского:'FR',французский:'FR',испанского:'ES',испанский:'ES'});
   const out={};

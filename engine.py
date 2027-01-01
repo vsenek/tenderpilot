@@ -7,8 +7,8 @@ import re
 import stat
 from urllib.request import Request, urlopen
 
-LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish".split(),
-                "EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR".split()))
+LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish bulgarian croatian hungarian romanian slovenian czech danish estonian finnish irish latvian lithuanian maltese slovak swedish".split(),
+                "EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR BG HR HU RO SL CS DA ET FI GA LV LT MT SK SV".split()))
 LANG.update(dict(zip("английского французского немецкого испанского русского английский французский немецкий испанский русский".split(),"EN FR DE ES RU EN FR DE ES RU".split())))
 NAMES = "|".join(LANG)
 PAIR = re.compile(rf"\b({NAMES})\s+(?:into|to|на|→)\s+({NAMES})\b|\b([A-Z]{{2}})\s*(?:→|->|–|-)\s*([A-Z]{{2}})\b",re.I)
@@ -73,7 +73,7 @@ def _date(value):
 
 def _value(name, clause):
     if name == "words":
-        if re.search(r"words?\s*(?:per|/)\s*(?:day|hour|week)|слов\s+в\s+(?:день|час)",clause,re.I):
+        if re.search(r"words?\s*(?:per|/)\s*(?:day|hour|week|month|year)|слов\s+в\s+(?:день|час|неделю|месяц|год)",clause,re.I):
             return None
         match = WORDS.search(clause)
         if not match:
@@ -202,6 +202,18 @@ def analyze(text, profile=None, *, documents=None):
             risks.append(f"Confirm {name.replace('_', ' ')} with the buyer.")
         fields[name] = {"value": value, "evidence": choices.get(value)}
 
+    # A full notice may contain one identical aggregate amount across several lots.
+    # It is still not the amount of the selected job; do not prefill a quote.
+    lot_ids = {match.group(1).lstrip("0") or "0" for match in
+               re.finditer(r"(?i)\b(?:sub[ -]?)?lot[\s:–-]+(\d+(?:\.\d+)*)(?![\d.])", text)}
+    framework = bool(re.search(r"\bframework agreement\b", text, re.I))
+    if len(lot_ids) > 1:
+        for name in ("budget", "words", "payment_days"):
+            fields[name] = {"value": None, "evidence": None}
+        risks.append("Multiple lots. Select the applicable lot and terms before pricing.")
+    elif framework and fields["budget"]["value"] is not None:
+        fields["budget"] = {"value": None, "evidence": None}
+        risks.append("Framework value is not a guaranteed order or lot price. Confirm the actual scope.")
     scopes={pair for line in text.splitlines() if WORDS.search(line) for pair in pairs(line)}
     if len(scopes)>1:
         fields['words']={'value':None,'evidence':None}

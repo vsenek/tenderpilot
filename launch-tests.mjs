@@ -16,7 +16,11 @@ const send=(data,origin=url)=>{const body=JSON.stringify(data);return run('sampl
 const lead={ref:'a'.repeat(32),pair:'EN-RU',plan:'Starter'};
 assert.equal((await send(lead,'https://other.invalid')).status,403);
 assert.equal((await send({...lead,pair:'invalid'})).status,400);
-for(let i=0;i<2;i++)assert.equal((await send(lead)).status,200);
+assert.equal((await send({...lead,email:'fake@example.invalid'})).status,400);
+for(let i=0;i<2;i++){
+  const r=await send(lead);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,ref:lead.ref});
+}
+assert.equal((await send({...lead,plan:'Professional'})).status,409);
 assert.equal((await run('inbox')).status,403);
 assert.equal((await run('inbox',{headers:{Authorization:'Bearer wrong'}})).status,403);
 const inbox=async()=> (await (await run('inbox',{headers:{Authorization:'Bearer fixture'}})).json()).items;
