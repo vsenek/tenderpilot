@@ -13,6 +13,7 @@ import time
 import uuid
 
 import run
+import handoff
 import session as s
 
 TASK = ('Inspect all TenderPilot journeys, cash, exact deadlines, import, profile and RU EN UI. '
@@ -165,6 +166,9 @@ def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS):
             _, (status, failed) = check(base, out)
             if status == 'BLOCK_ENVIRONMENT':
                 return report(job, status, base, failed=failed, backend=backend)
+            if set(failed) & {'unit', 'extraction', 'syntax'}:
+                return report(job, 'BLOCK_SCOPE', base, failed=failed, backend=backend,
+                              reason='server, extraction or test-suite failure needs developer review')
             state['reason'] = 'baseline checks failed: ' + ', '.join(failed) if failed else 'baseline checks passed'
             atomic(job / 'cycle.json', state)
         while state['attempt'] < max_attempts:
@@ -182,6 +186,9 @@ def coordinate(job, base, check, ask, backend, max_attempts=MAX_ATTEMPTS):
                 files, pending, result = s.replay(attempt, base)
                 if result.startswith('BLOCK'):
                     reason = failed_reason(attempt, result)
+                    if result == 'BLOCK privacy' or 'outside scope' in reason.lower():
+                        return report(job, 'BLOCK_SCOPE', base, backend=backend, reason=reason,
+                                      calls=state['calls'])
                     break
                 if result == 'SESSION_REVIEWED':
                     # Separate a fixture run from every live role invocation.
@@ -249,14 +256,27 @@ def main():
     s.require(not job.is_relative_to(s.ROOT), 'keep job outside checkout')
     s.require(job.parent.is_dir(), 'create a private parent directory first')
     # Never inspect other projects, credentials, personal context or untracked data.
-    status = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'],
-                            cwd=s.ROOT, check=True, capture_output=True, timeout=10)
-    s.require(not status.stdout.strip(), 'use a clean committed checkout')
+    parent=handoff.head(s.ROOT)
+    s.require(handoff.clean(s.ROOT), 'use a clean committed checkout')
     base = s.baseline()
     for name in s.UI:
         s.safe(base[name].decode(), True)
     obj = coordinate(job, base, lambda files, out: docker_check(args.qa_image, files, out),
                      run.ask, 'codex_cli')
+    if obj['status']=='AUTONOMOUS_REVIEWED' and obj.get('patch'):
+        attempt=job / f"attempt-{obj['attempts']}"
+        candidate, _, result=s.replay(attempt, base)
+        s.require(result=='SESSION_REVIEWED' and s.fingerprint(candidate)==obj['candidate'],
+                  'candidate evidence no longer valid')
+        try:
+            local=handoff.publish_local(s.ROOT,parent,base,candidate)
+        except (OSError,ValueError,subprocess.SubprocessError):
+            # Candidate remains available; retry after restoring clean checkout, never force a ref.
+            print('BLOCK_LOCAL_HANDOFF', file=sys.stderr)
+            return 1
+        if obj.get('branch'):
+            s.require(all(obj.get(k)==v for k,v in local.items()),'handoff changed')
+        obj=report(job,'AUTONOMOUS_REVIEWED',base,**{k:v for k,v in obj.items() if k not in ('status','source',*local)},**local)
     return 0 if obj['status'] == 'AUTONOMOUS_REVIEWED' else 2 if obj['status'].startswith('PAUSED') else 1
 
 

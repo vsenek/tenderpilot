@@ -11,7 +11,22 @@ import autonomous as a
 import run
 import session as s
 
-TERMINAL = {'AUTONOMOUS_REVIEWED','BLOCK_ATTEMPT_BUDGET','BLOCK_CALL_BUDGET'}
+TERMINAL = {'AUTONOMOUS_REVIEWED','BLOCK_ATTEMPT_BUDGET','BLOCK_CALL_BUDGET','BLOCK_SCOPE'}
+
+
+def choose(source,today,last,result):
+    requested=source[:16]+'-'+today
+    if last.get('source')!=source:
+        return requested,None
+    if result.get('status')=='AUTONOMOUS_REVIEWED' and result.get('patch'):
+        if result.get('branch'):
+            return last['job'],'REPAIR_READY'
+        return last['job'],None  # resume local commit handoff
+    if result.get('status') not in TERMINAL:
+        return last['job'],None
+    if last['job']==requested:
+        return requested,'ALREADY_CHECKED'
+    return requested,None
 
 
 def main():
@@ -31,16 +46,16 @@ def main():
         today=datetime.now(timezone.utc).date().isoformat()
         last_path=state/'current.json'
         last=a.load(state,'current.json') if last_path.exists() else {}
-        requested=source[:16]+'-'+today
+        result={}
         if last.get('source')==source:
             old=state/last['job']
-            s.require(old.parent==state,'invalid job reference')
+            s.require(old.parent==state and not old.is_symlink(),'invalid job reference')
             result=a.load(old,'report.json') if (old/'report.json').exists() else {}
-            if result.get('status') not in TERMINAL:
-                requested=last['job']
-            elif last['job']==requested:
-                print(json.dumps(dict(status='ALREADY_CHECKED',result=result.get('status'),source=source)))
-                return 0
+        requested,hold=choose(source,today,last,result)
+        if hold:
+            print(json.dumps(dict(status=hold,result=result.get('status'),source=source,
+                                  branch=result.get('branch'),commit=result.get('commit'))))
+            return 0
         a.atomic(last_path,dict(source=source,job=requested))
         result=subprocess.run([sys.executable,'-B',str(Path(a.__file__).resolve()),
                     str(state/requested),'--qa-image',args.qa_image,'--live'], cwd=s.ROOT)
