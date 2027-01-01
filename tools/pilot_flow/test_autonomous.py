@@ -91,6 +91,14 @@ class AutonomousTest(unittest.TestCase):
                 self.assertEqual(a.coordinate(self.job,self.mutant,self.fake_check,ask,'fixture')['status'],'PAUSED_AGENT_UNAVAILABLE')
             self.assertEqual(a.coordinate(self.job,self.mutant,self.fake_check,ask,'fixture')['status'],'BLOCK_CALL_BUDGET')
 
+    def test_profile_requires_exact_verified_digest(self):
+        profile=self.job.parent/'profile.json'
+        profile.write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError,'official Playwright'):
+            a.profile_path(profile)
+        with patch.object(a,'PLAYWRIGHT_SECCOMP_SHA',s.digest(b'{}')):
+            self.assertEqual(a.profile_path(profile),profile.resolve())
+
     def test_no_live_cli_in_fixture(self):
         with patch.object(a.run,'ask') as actual:
             result = a.coordinate(self.job,self.base,lambda f,o:(o,('BLOCK_ENVIRONMENT',['browser'])),self.fake_ask,'fixture')

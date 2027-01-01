@@ -72,8 +72,12 @@ docker build -f tools/pilot_flow/Dockerfile.qa -t tenderpilot-qa .
 image="$(docker image inspect --format '{{.Id}}' tenderpilot-qa)"
 mkdir -p "$HOME/.local/state/tenderpilot-agent"
 chmod 700 "$HOME/.local/state/tenderpilot-agent"
+profile="$HOME/.local/state/tenderpilot-agent/playwright-seccomp.json"
+curl -fL https://raw.githubusercontent.com/microsoft/playwright/v1.62.0/utils/docker/seccomp_profile.json -o "$profile"
+printf '%s  %s\n' cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849 "$profile" | sha256sum -c
+chmod 600 "$profile"
 python3 -B tools/pilot_flow/autonomous.py "$HOME/.local/state/tenderpilot-agent/first" \
-  --qa-image "$image" --live
+  --qa-image "$image" --seccomp-profile "$profile" --live
 ```
 
 Команда явно расходует лимит ранее настроенного Codex CLI; она не использует
@@ -82,7 +86,12 @@ python3 -B tools/pilot_flow/autonomous.py "$HOME/.local/state/tenderpilot-agent/
 только для чтения, без токенов, секретов, Docker socket или директорий пользователя.
 Доступен только выделенный каталог результатов с синтетическими данными.
 Тестовый образ передаётся по неизменяемому ID, скачивание во время проверки
-запрещено. Если Chromium с включённым sandbox не стартует, результат BLOCK,
+запрещено. Профиль seccomp из [официального Playwright v1.62.0](https://github.com/microsoft/playwright/blob/v1.62.0/utils/docker/seccomp_profile.json)
+проверяется по SHA-256 перед использованием; это ограниченный профиль Docker,
+который разрешает Chromium создавать пользовательские пространства имён.
+CAP_SYS_ADMIN, privileged, host IPC и сеть не включаются. На Mac для ручной
+проверки SHA используйте `shasum -a 256 "$profile"`.
+Если Chromium с включённым sandbox не стартует, результат BLOCK,
 не отключайте sandbox. Отдельно проверяйте конфигурацию сети и допустимость
 передачи пакетов OpenAI: фильтр секретов не заменяет проверку публичности кода.
 
@@ -96,7 +105,7 @@ python3 -B tools/pilot_flow/autonomous.py "$HOME/.local/state/tenderpilot-agent/
 
 ```sh
 python3 -B tools/pilot_flow/watch.py "$HOME/.local/state/tenderpilot-agent/watch" \
-  --qa-image "$image" --live
+  --qa-image "$image" --seccomp-profile "$profile" --live
 ```
 
 На постоянно работающем закрытом Linux-компьютере с установленными Docker,
@@ -109,9 +118,9 @@ repo="$(pwd -P)"
 state="$HOME/.local/state/tenderpilot-agent/watch"
 mkdir -p "$state"
 chmod 700 "$state"
-printf 'SHELL=/bin/bash\nPATH=%s\n17 * * * * cd %q && %q -B %q %q --qa-image %q --live >> %q 2>&1\n' \
+printf 'SHELL=/bin/bash\nPATH=%s\n17 * * * * cd %q && %q -B %q %q --qa-image %q --seccomp-profile %q --live >> %q 2>&1\n' \
   "$PATH" "$repo" "$(command -v python3)" "$repo/tools/pilot_flow/watch.py" \
-  "$state" "$image" "$state/watch.log"
+  "$state" "$image" "$profile" "$state/watch.log"
 ```
 
 Скопируйте вывод в crontab (не заменяйте существующие задания).

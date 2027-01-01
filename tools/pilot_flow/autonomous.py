@@ -23,6 +23,7 @@ MAX_ATTEMPTS = 3
 MAX_CALLS = 39
 MAX_SECONDS = 3600
 IMAGE = re.compile(r'sha256:[a-f0-9]{64}\Z')
+PLAYWRIGHT_SECCOMP_SHA = 'cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849'
 INFRA = ('process or timeout', 'BROWSER_NOT_FOUND', 'SIGABRT', 'Cannot find module', 'launch:', 'sandbox')
 
 
@@ -59,17 +60,29 @@ def checks_result(files, out):
     return ('PASS', [])
 
 
-def docker_check(image, files, out):
+def profile_path(path):
+    if path is None:
+        return None
+    s.require(not path.is_symlink() and path.is_file() and path.suffix=='.json'
+              and path.stat().st_size <= 65536,'unsafe seccomp path')
+    path=path.resolve()
+    s.require(s.digest(path.read_bytes())==PLAYWRIGHT_SECCOMP_SHA,
+              'seccomp profile must match official Playwright v1.62.0')
+    return path
+
+
+def docker_check(image, files, out, seccomp=None):
     """Run candidate code only inside a no-network disposable container."""
     s.require(bool(IMAGE.fullmatch(image)), 'use immutable local QA image ID')
     s.require(os.getuid() != 0, 'run coordinator as non-root')
     s.require(shutil.which('docker'), 'Docker unavailable')
+    seccomp=profile_path(seccomp)
     root = out.parent
     stage = root / (out.name + '-candidate')
     s.copy_files(files, stage)
     out.mkdir()
     name = 'tp-qa-' + uuid.uuid4().hex
-    cmd = ['docker', 'run', '--rm', '--name', name, '--pull=never', '--network=none',
+    cmd = ['docker', 'run', '--rm', '--init', '--name', name, '--pull=never', '--network=none',
            '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges',
            '--pids-limit=512', '--memory=3g', '--cpus=2', '--shm-size=512m',
            '--user', f'{os.getuid()}:{os.getgid()}',
@@ -78,7 +91,10 @@ def docker_check(image, files, out):
            '--mount', f'type=bind,src={out},dst=/results',
            '--workdir', '/candidate',
            '-e', 'HOME=/tmp', '-e', 'PILOT_AI=0', '-e', 'PILOT_TED=0',
-           image, 'python', '-B', 'tools/pilot_flow/session.py', 'check', '/results/evidence']
+           ]
+    if seccomp:
+        cmd.extend(['--security-opt', 'seccomp='+str(seccomp)])
+    cmd.extend([image, 'python', '-B', 'tools/pilot_flow/session.py', 'check', '/results/evidence'])
     # Environment only affects Docker client; no application credentials are mounted or passed.
     env = {k: os.environ[k] for k in ('PATH', 'HOME') if k in os.environ}
     try:
@@ -247,9 +263,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('job', type=Path)
     parser.add_argument('--qa-image', required=True)
+    parser.add_argument('--seccomp-profile',type=Path)
     parser.add_argument('--live', action='store_true', help='Explicitly authorize use of signed-in standalone Codex CLI')
     args = parser.parse_args()
     s.require(args.live, 'live agent invocation must be explicitly enabled')
+    s.require(bool(IMAGE.fullmatch(args.qa_image)), 'use immutable local QA image ID')
+    seccomp=profile_path(args.seccomp_profile)
     s.require(not run.nested(os.environ), 'standalone only; inside Codex use run.py --handoff')
     s.require(not args.job.is_symlink(), 'unsafe job path')
     job = args.job.resolve()
@@ -261,7 +280,16 @@ def main():
     base = s.baseline()
     for name in s.UI:
         s.safe(base[name].decode(), True)
-    obj = coordinate(job, base, lambda files, out: docker_check(args.qa_image, files, out),
+    job.mkdir(mode=0o700,parents=True,exist_ok=True)
+    s.require(not (job.stat().st_mode & 0o077),'job directory must be private')
+    environment=dict(image=args.qa_image,profile=PLAYWRIGHT_SECCOMP_SHA if seccomp else 'docker-default')
+    with lock(job):
+        path=job/'environment.json'
+        if path.exists():
+            s.require(load(job,'environment.json')==environment,'QA environment changed; use a new job')
+        else:
+            s.write(path,s.encode(environment))
+    obj = coordinate(job, base, lambda files, out: docker_check(args.qa_image, files, out, seccomp),
                      run.ask, 'codex_cli')
     if obj['status']=='AUTONOMOUS_REVIEWED' and obj.get('patch'):
         attempt=job / f"attempt-{obj['attempts']}"

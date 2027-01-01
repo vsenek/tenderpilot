@@ -328,7 +328,7 @@ function startRadar(){
       id:'import-'+current.id,title:text.split(/\r?\n/)[0].slice(0,100)||'Imported tender',
       buyer:text===sample?'Fictional example':'My document',country:'Local',
       pairs:Object.keys(current.directions||{}).join(' ')||text.toUpperCase().match(/\b[A-Z]{2}-[A-Z]{2}\b/)?.[0]||'',
-      day:(current.fields.deadline.evidence||current.fields.deadline.value)?.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})(?![\d:])/i)?.[0]||current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}/)?.[0],
+      day:current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})(?![\d:])/i)?.[0]||(current.fields.deadline.value&&current.fields.deadline.evidence?.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})(?![\d:])/i)?.[0])||current.fields.deadline.value?.match(/\d{4}-\d{2}-\d{2}/)?.[0],
       note:current.risks.join(' '),review:current
     };
     const mine=n.id.startsWith('import-');

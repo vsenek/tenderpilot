@@ -14,6 +14,7 @@ from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 import server
 from test_server import pdf
+from qa.parser_fixture import parser
 
 
 class Quiet(WSGIRequestHandler):
@@ -49,9 +50,9 @@ class Journey(unittest.TestCase):
 
     def test_pilot(self):
         self.users = {k:secrets.token_urlsafe(32) for k in ("one","two")}
-        with tempfile.TemporaryDirectory() as d, patch.object(server, "DATABASE", d+"/db"), \
+        with tempfile.TemporaryDirectory() as d, parser() as endpoint, patch.object(server, "DATABASE", d+"/db"), \
                 patch.dict(os.environ, PILOT_MODE="pilot", PILOT_USERS=json.dumps(self.users),
-                           PILOT_AI="0", PILOT_TED="0"):
+                           PILOT_AI="0", PILOT_TED="0", PILOT_PARSER_SOCKET=endpoint):
             srv = self.start()
             self.assertTrue(self.request("/healthz")["ok"])
             self.request("/", status=401)

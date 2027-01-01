@@ -34,6 +34,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('state',type=Path)
     parser.add_argument('--qa-image',required=True)
+    parser.add_argument('--seccomp-profile',type=Path)
     parser.add_argument('--live',action='store_true')
     args=parser.parse_args()
     s.require(args.live and not run.nested(os.environ), 'explicit standalone live authorization required')
@@ -41,6 +42,7 @@ def main():
     state=args.state.resolve()
     s.require(not state.is_relative_to(s.ROOT),'state must be outside checkout')
     state.mkdir(mode=0o700,parents=True,exist_ok=True)
+    s.require(not (state.stat().st_mode & 0o077),'state directory must be private')
     with a.lock(state):
         source=s.fingerprint(s.baseline())
         today=datetime.now(timezone.utc).date().isoformat()
@@ -57,8 +59,11 @@ def main():
                                   branch=result.get('branch'),commit=result.get('commit'))))
             return 0
         a.atomic(last_path,dict(source=source,job=requested))
-        result=subprocess.run([sys.executable,'-B',str(Path(a.__file__).resolve()),
-                    str(state/requested),'--qa-image',args.qa_image,'--live'], cwd=s.ROOT)
+        cmd=[sys.executable,'-B',str(Path(a.__file__).resolve()),
+                    str(state/requested),'--qa-image',args.qa_image,'--live']
+        if args.seccomp_profile:
+            cmd.extend(['--seccomp-profile',str(args.seccomp_profile.resolve())])
+        result=subprocess.run(cmd,cwd=s.ROOT)
         return result.returncode
 
 

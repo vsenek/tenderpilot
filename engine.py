@@ -1,5 +1,5 @@
 """Extract tender evidence locally, optionally using an LLM to locate clauses."""
-from datetime import date
+from datetime import date, datetime, timezone
 from http.client import HTTPException
 import json
 import os
@@ -7,8 +7,8 @@ import re
 import stat
 from urllib.request import Request, urlopen
 
-LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish".split(),
-                "EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR".split()))
+LANG = dict(zip("english french german italian spanish russian arabic chinese portuguese korean greek polish dutch ukrainian turkish bulgarian croatian hungarian romanian slovenian czech danish estonian finnish irish latvian lithuanian maltese slovak swedish".split(),
+                "EN FR DE IT ES RU AR ZH PT KO EL PL NL UK TR BG HR HU RO SL CS DA ET FI GA LV LT MT SK SV".split()))
 LANG.update(dict(zip("английского французского немецкого испанского русского английский французский немецкий испанский русский".split(),"EN FR DE ES RU EN FR DE ES RU".split())))
 NAMES = "|".join(LANG)
 PAIR = re.compile(rf"\b({NAMES})\s+(?:into|to|на|→)\s+({NAMES})\b|\b([A-Z]{{2}})\s*(?:→|->|–|-)\s*([A-Z]{{2}})\b",re.I)
@@ -71,9 +71,46 @@ def _date(value):
         return None
 
 
+def exact_receipt_deadline(text):
+    """Recognize only explicit TED-style submission time + offset, not questions.
+    For multiple named LOT sections, require one matching cutoff in each section.
+    Unsupported or conflicting exact labels return an unresolved pair.
+    """
+    labels = list(re.finditer(r"(?im)^[ \t]*Deadline for receipt of tenders:[^\r\n]*", text))
+    if not labels:
+        return None
+    marks = list(re.finditer(r"(?im)^[ \t]*(?:\d+(?:\.\d+)*\.[ \t]*)?Lot:[ \t]*LOT-(\d+)\b", text))
+    if marks:
+        if len(set(m[1].lstrip("0") for m in marks)) != len(marks):
+            return None, None
+        if any(m.start() < marks[0].start() for m in labels):
+            return None, None
+        for i, marker in enumerate(marks):
+            end = marks[i+1].start() if i+1 < len(marks) else len(text)
+            if sum(marker.start() <= m.start() < end for m in labels) != 1:
+                return None, None
+    elif len(labels) != 1 or len(set(re.findall(r"(?i)\b(?:sub[ -]?)?lot[\s:–-]+(\d+(?:\.\d+)*)", text))) > 1:
+        return None, None
+    dates = []
+    for label in labels:
+        m = re.search(r":\s*(\d{2}/\d{2}/\d{4})[ \t]+(\d{2}:\d{2}:\d{2})[ \t]+\(UTC([+-]\d{2}:\d{2})\)", label[0], re.I)
+        if not m:
+            return None, None
+        try:
+            stamp = datetime.strptime(" ".join(m.groups()), "%d/%m/%Y %H:%M:%S %z")
+            if abs(stamp.utcoffset().total_seconds()) > 14*3600:
+                return None, None
+            dates.append(stamp.astimezone(timezone.utc))
+        except ValueError:
+            return None, None
+    if len(set(dates)) != 1:
+        return None, None
+    return dates[0].isoformat().replace("+00:00", "Z"), labels[0][0].strip()
+
+
 def _value(name, clause):
     if name == "words":
-        if re.search(r"words?\s*(?:per|/)\s*(?:day|hour|week)|слов\s+в\s+(?:день|час)",clause,re.I):
+        if re.search(r"words?\s*(?:per|/)\s*(?:day|hour|week|month|year)|слов\s+в\s+(?:день|час|неделю|месяц|год)",clause,re.I):
             return None
         match = WORDS.search(clause)
         if not match:
@@ -190,7 +227,14 @@ def analyze(text, profile=None, *, documents=None):
             risks.append("AI extraction unavailable. Showing local matches only.")
 
     fields = {}
+    exact = exact_receipt_deadline(text)
     for name, choices in candidates.items():
+        if name == "deadline" and exact is not None:
+            value, evidence = exact
+            fields[name] = {"value": value, "evidence": evidence}
+            if value is None:
+                risks.append("Exact submission cutoff differs or is incomplete by lot. Confirm the original notice.")
+            continue
         value = next(iter(choices), None)
         if len(choices) > 1:
             if name in ("requirements", "penalties"):
@@ -202,16 +246,32 @@ def analyze(text, profile=None, *, documents=None):
             risks.append(f"Confirm {name.replace('_', ' ')} with the buyer.")
         fields[name] = {"value": value, "evidence": choices.get(value)}
 
+    # A full notice may contain one identical aggregate amount across several lots.
+    # It is still not the amount of the selected job; do not prefill a quote.
+    lot_ids = {match.group(1).lstrip("0") or "0" for match in
+               re.finditer(r"(?i)\b(?:sub[ -]?)?lot[\s:–-]+(\d+(?:\.\d+)*)(?![\d.])", text)}
+    framework = bool(re.search(r"\bframework agreement\b", text, re.I))
+    if len(lot_ids) > 1:
+        for name in ("budget", "words", "payment_days"):
+            fields[name] = {"value": None, "evidence": None}
+        risks.append("Multiple lots. Select the applicable lot and terms before pricing.")
+    elif framework and fields["budget"]["value"] is not None:
+        fields["budget"] = {"value": None, "evidence": None}
+        risks.append("Framework value is not a guaranteed order or lot price. Confirm the actual scope.")
     scopes={pair for line in text.splitlines() if WORDS.search(line) for pair in pairs(line)}
     if len(scopes)>1:
         fields['words']={'value':None,'evidence':None}
         risks.append('Multiple language volumes. Select one sublot before pricing.')
     for name in model_fields:
-        if fields[name]["value"] is not None and len(candidates[name]) == 1:
+        if fields[name]["value"] is not None and len(candidates[name]) == 1 and not (name == "deadline" and exact is not None):
             fields[name]["source"] = "openai"
     decision = "Review"
     deadline = fields["deadline"]["value"]
-    if deadline:
+    if exact is not None and exact[0]:
+        if datetime.fromisoformat(exact[0].replace("Z","+00:00")) <= datetime.now(timezone.utc):
+            decision = "No bid"
+            risks.append("Submission cutoff has passed. Check for an extension.")
+    elif deadline:
         due = _date(deadline)
         if due is None:
             risks.append("Check the submission date format.")

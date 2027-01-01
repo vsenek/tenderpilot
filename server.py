@@ -35,6 +35,10 @@ def extract(payload):
         raise ValueError("Choose TXT, DOCX or PDF.")
     # Parse complex files outside the worker with a hard timeout and no API credentials.
     if Path(payload["filename"]).suffix.lower() in (".pdf", ".docx"):
+        if os.getenv("PILOT_MODE", "local") == "pilot":
+            from parser_rpc import extract_remote
+            return extract_remote(os.getenv("PILOT_PARSER_SOCKET", ""),
+                                  {"filename": payload["filename"], "base64": payload["base64"]})
         proc = subprocess.run([sys.executable, str(ROOT / "server.py"), "--extract"],
                               input=json.dumps(payload).encode(), stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, env={}, timeout=12)
@@ -230,8 +234,11 @@ def application(env, start_response):
             if not owner:
                 owner = local_owner(env, headers)
             headers.append(("X-Pilot-Workspace", owner))
-            if path == "/api/history" and method == "GET" and ai_available(owner):
-                headers.append(("X-Pilot-AI", "openai"))
+            if path == "/api/history" and method == "GET":
+                if ai_available(owner):
+                    headers.append(("X-Pilot-AI", "openai"))
+                if not users or (os.getenv("PILOT_PARSER_SOCKET") and Path(os.environ["PILOT_PARSER_SOCKET"]).is_socket()):
+                    headers.append(("X-Pilot-Parser", "available"))
             body = {}
             if method == "POST":
                 size = int(env.get("CONTENT_LENGTH") or "0")

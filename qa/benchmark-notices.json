@@ -1,0 +1,15 @@
+[
+  {
+    "id": "824037-2026",
+    "scope": "ECB official complete 17-page change notice only; SAP Ariba contract documents not included",
+    "complete_pack": false,
+    "documents": [{
+      "name": "ecb-notice.pdf",
+      "sha256": "f67db719adcea7265d8af24f867ca4fc5a86b79942ecf2abbaeb1df3e62aee11",
+      "source": "https://www.ecb.europa.eu/ecb/jobsproc/proc/pdf/ecb.procurContractChangeNotice-2026-ojs230-824037.en.pdf"
+    }],
+    "fields": {"deadline":"2027-01-13T11:00:00Z", "budget":null, "words":null, "payment_days":null},
+    "directions":["EN-BG","BG-EN","EN-FR","FR-EN","EN-HR","HR-EN","EN-HU","HU-EN","EN-PL","PL-EN","EN-RO","RO-EN","EN-SL","SL-EN"],
+    "cost_inputs": null
+  }
+]

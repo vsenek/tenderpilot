@@ -13,6 +13,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 import maintenance
 import server
+from qa.parser_fixture import parser
 
 
 def pdf(count=1, encrypted=False):
@@ -65,12 +66,24 @@ class Controls(unittest.TestCase):
 
     @patch("engine._model_quotes")
     def test_imports(self, model):
+        self.enterContext(patch.dict(os.environ, PILOT_PARSER_SOCKET=self.enterContext(parser())))
+        self.call("/api/history")
+        self.assertEqual(self.headers["X-Pilot-Parser"], "available")
         for name, data in [("notice.txt", b"Payment: 45 days"), ("notice.pdf", pdf())]:
             review = self.call("/api/analyze", {"filename": name, "base64": encoded(data)})
             self.assertEqual(review["fields"]["payment_days"]["value"], "45")
         model.assert_not_called()
 
+    def test_parser_missing(self):
+        self.call("/api/history")
+        self.assertNotIn("X-Pilot-Parser", self.headers)
+        for name in ("notice.pdf", "notice.docx"):
+            self.call("/api/analyze", {"filename":name, "base64":encoded(pdf())}, status=400)
+        self.assertEqual(self.call("/api/history"), [])
+        self.call("/api/analyze", {"text":"Payment: 45 days"})
+
     def test_limits(self):
+        self.enterContext(patch.dict(os.environ, PILOT_PARSER_SOCKET=self.enterContext(parser())))
         for name, data in [("large.txt", b"x"*(server.MAX_FILE+1)),
                            ("large.pdf", pdf(81)), ("locked.pdf", pdf(encrypted=True)),
                            ("bad.pdf", b"no"), ("bad.txt", b"\xff")]:
