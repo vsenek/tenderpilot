@@ -1,7 +1,7 @@
 # Feature Specification: Radar freshness indicator
 
-**Feature Branch**: `pilot/speckit-trial-20270101`  
-**Created**: 2027-01-01  
+**Feature Branch**: `pilot/speckit-trial-20270101`
+**Created**: 2027-01-01
 **Status**: Trial scope (review before merge)
 
 ## User Scenarios & Testing

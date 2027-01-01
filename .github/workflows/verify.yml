@@ -160,7 +160,7 @@ jobs:
           if docker exec -e PILOT_BACKUP_MARKER=/data/missing tp-monitor python monitor.py private; then exit 1; fi
 
   offline_agent_qa:
-    if: github.ref == 'refs/heads/pilot/design-staging-20270101' || github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/pilot/speckit-trial-20270101' || github.ref == 'refs/heads/pilot/design-staging-20270101' || github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

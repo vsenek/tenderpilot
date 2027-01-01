@@ -5,7 +5,7 @@ import sys
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'public'
-ORIGIN = 'https://radar-fixture.example'
+ORIGIN = 'https://radar-fixture.chatgpt.site'
 NOW = datetime(2027, 1, 13, 10, 0, tzinfo=timezone.utc)
 ROW = dict(id='100-2027', title='Synthetic translation', buyer='Fixture', country='CY',
            day='2099-01-01T10:00:00Z', words=80000, price=12000,
@@ -38,6 +38,7 @@ def verify(browser, width):
             return route.fulfill(body=file.read_text(), content_type=MIME[file.suffix])
         page.route('**/*',handler)
         page.goto(ORIGIN+'/index.html#radar')
+        page.wait_for_function('window.workspace !== undefined')
         expect(page.locator('#refresh')).to_be_enabled()
         page.select_option('#filter','all')
         # Baseline accepts this bad future timestamp as live; this assertion
