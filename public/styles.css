@@ -218,5 +218,5 @@ dialog::backdrop{background:#0b282573}
  main{padding-top:20px}
  .filters{gap:8px}
 }
-@media(prefers-reduced-motion:no-preference){.tabs a,button,#board summary{transition:background-color .14s ease-out}}
+@media(prefers-reduced-motion:no-preference){.tabs a,button:not(#languages button),#board summary{transition:background-color .14s ease-out}}
 .resources a:hover{color:#004a3d}

@@ -28,6 +28,8 @@ def exercise(browser, url, width, output):
         expect(p.locator('#board details').first).to_be_visible()
         layout('radar')
         p.click('#languages [lang=ru]')
+        expect(p.locator('#board')).not_to_contain_text(' profit')
+        expect(p.locator('#board')).not_to_contain_text('% margin')
         layout('radar-ru')
         p.click('#languages [lang=en]')
         p.click('.tabs [href="#review"]')
