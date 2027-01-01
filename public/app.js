@@ -115,7 +115,7 @@ Object.assign(ru,{
 "Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
 "Submission deadline":"Срок подачи","Budget":"Бюджет","Payment term (days)":"Срок оплаты в днях","Penalties":"Штрафы","Eligibility":"Условия участия","Unconfirmed":"Нет подтверждения","No single supporting passage found.":"Не удалось найти однозначную цитату.",
 "Payment exceeds 30 days. Check the funding gap.":"Срок оплаты больше 30 дней. Проверьте кассовый разрыв.","Confirm the penalty trigger and cap.":"Уточните основания и предел штрафа.","Verify eligibility before preparing the bid.":"Перед подготовкой заявки проверьте условия участия.","Browser rules only. Check dates and terms against the full notice.":"Разбор выполнен в браузере. Сверьте даты и условия с полным текстом.",
-"The isolated document parser is unavailable. Use readable text or TXT.":"Изолированный обработчик документов недоступен. Вставьте читаемый текст или выберите TXT.","Multiple lots. Select the applicable lot and terms before pricing.":"Несколько лотов. Выберите конкретный лот и его условия перед расчётом.","Framework value is not a guaranteed order or lot price. Confirm the actual scope.":"Стоимость рамочного соглашения не гарантирует заказ или цену лота. Уточните объём.","Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
+"The isolated document parser is unavailable. Use readable text or TXT.":"Изолированный обработчик документов недоступен. Вставьте читаемый текст или выберите TXT.","Multiple lots. Select the applicable lot and terms before pricing.":"Несколько лотов. Выберите конкретный лот и его условия перед расчётом.","Framework value is not a guaranteed order or lot price. Confirm the actual scope.":"Стоимость рамочного соглашения не гарантирует заказ или цену лота. Уточните объём.","Exact submission cutoff differs or is incomplete by lot. Confirm the original notice.":"Точные сроки подачи различаются или указаны не для всех лотов. Сверьте исходное объявление.","Submission cutoff has passed. Check for an extension.":"Срок подачи истёк. Проверьте продление.","Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
 "Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
 "Loading…":"Загрузка…","History stores reviews. Save estimates to the radar in this browser to restore them.":"Чтобы восстановить расчёт, сохраните его в тендерах в этом браузере.","History clears on reload. Save estimates to the radar in this browser to restore them.":"История очистится при перезагрузке. Чтобы восстановить расчёт, сохраните его в тендерах в этом браузере.","No saved reviews yet.":"Сохранённых разборов пока нет.","Could not load history.":"Не удалось загрузить историю.","Feedback saved.":"Ответ сохранён.","Feedback failed. Retry?":"Ответ не отправлен. Повторить?"
@@ -225,9 +225,35 @@ const patterns={
 };
 let online=false,current,scenario,workspaceId='',parserAvailable=false;
 const historyItems=[], sources=new Map();
+function exactReceiptDeadline(text){
+  const labels=[...text.matchAll(/^[ \t]*Deadline for receipt of tenders:[^\r\n]*/gim)];
+  if(!labels.length)return undefined;
+  const marks=[...text.matchAll(/^[ \t]*(?:\d+(?:\.\d+)*\.[ \t]*)?Lot:[ \t]*LOT-(\d+)\b/gim)];
+  if(marks.length){
+    if(new Set(marks.map(m=>m[1].replace(/^0+/,''))).size!==marks.length||labels.some(m=>m.index<marks[0].index))return null;
+    if(marks.some((m,i)=>labels.filter(l=>l.index>=m.index&&l.index<(marks[i+1]?.index??text.length)).length!==1))return null;
+  }else if(labels.length!==1||new Set(Array.from(text.matchAll(/\b(?:sub[ -]?)?lot[\s:–-]+(\d+(?:\.\d+)*)/gi),m=>m[1])).size>1)return null;
+  const dates=[];
+  for(const label of labels){
+    const m=label[0].match(/:\s*(\d{2})\/(\d{2})\/(\d{4})[ \t]+(\d{2}:\d{2}:\d{2})[ \t]+\(UTC([+-]\d{2}:\d{2})\)/i);
+    if(!m)return null;
+    const day=m[3]+'-'+m[2]+'-'+m[1],offset=m[5].slice(1).split(':').map(Number);
+    const valid=Date.parse(day+'T00:00:00Z'),stamp=Date.parse(day+'T'+m[4]+m[5]);
+    if(!Number.isFinite(valid)||new Date(valid).toISOString().slice(0,10)!==day||!Number.isFinite(stamp)||offset[1]>59||offset[0]+offset[1]/60>14)return null;
+    dates.push(stamp);
+  }
+  if(new Set(dates).size!==1)return null;
+  return {value:new Date(dates[0]).toISOString(),evidence:labels[0][0].trim()};
+}
 function local(text){
   const risks=[], fields={};
+  const exact=exactReceiptDeadline(text);
   for(const [key,[label,pattern]] of Object.entries(patterns)){
+    if(key==='deadline'&&exact!==undefined){
+      fields[key]=exact??{value:null,evidence:null};
+      if(exact===null)risks.push('Exact submission cutoff differs or is incomplete by lot. Confirm the original notice.');
+      continue;
+    }
     const prefix=/number of words (?:to be translated is|are approximately)\s+([0-9., ]*\d)/i;
     const lines=text.split(/\r?\n/).filter(line=>key==='words'?
       !/words?\s*(?:per|\/)\s*(?:day|hour|week|month|year)|слов\s+в\s+(?:день|час|неделю|месяц|год)/i.test(line)&&(pattern.test(line)||prefix.test(line)):pattern.test(line));
@@ -254,7 +280,9 @@ function local(text){
   if(fields.penalties.value) risks.push('Confirm the penalty trigger and cap.');
   if(fields.requirements.value) risks.push('Verify eligibility before preparing the bid.');
   risks.push('Browser rules only. Check dates and terms against the full notice.');
-  return {id:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2),mode:'Browser rules',fields,risks,decision:'Review'};
+  const expired=exact&&Date.parse(exact.value)<=Date.now();
+  if(expired)risks.push('Submission cutoff has passed. Check for an extension.');
+  return {id:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2),mode:'Browser rules',fields,risks,decision:expired?'No bid':'Review'};
 }
 async function api(path,body){
   const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json',...(workspaceId?{'X-Pilot-Workspace':workspaceId}:{})},body:JSON.stringify(body)}:{cache:'no-store',signal:AbortSignal.timeout(6000)});

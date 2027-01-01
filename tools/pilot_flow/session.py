@@ -15,7 +15,7 @@ UI = tuple('public/' + f for f in ('index.html', 'app.js', 'radar.js', 'styles.c
 FILES = UI + tuple('''qa/browser.cjs qa/assets.py qa/cash.cjs qa/scenario.cjs checks.cjs
 qa/ungm.json commercial.py test_launch.py public/pilot.js public/pilot.html public/legal.html public/pilot.css launch-tests.mjs
 smoke.cjs deadline-tests.mjs worker.mjs engine.py maintenance.py server.py test_pilot.py test_feed_mail.py test_server.py browser_check.py test_journey.py feed.py outreach_preview.py evaluate.py
-evals.json requirements.txt tools/pilot_flow/session.py'''.split())
+evals.json requirements.txt parser_rpc.py parser_service.py qa/parser_fixture.py tools/pilot_flow/session.py'''.split())
 STAGES = [('owner',), ('scout', 'architect', 'designer', 'tester'), ('builder',),
           ('privacy', 'reviewer', 'estimator', 'editor'), ('verify',),
           ('visual', 'prosecutor'), ('judge',)]

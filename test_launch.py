@@ -30,6 +30,17 @@ class RealNotices(unittest.TestCase):
         r=prepare({'text':'Framework agreement\nBudget EUR 100,000\n20,000 words per month'})
         self.assertIsNone(r['fields']['words']['value'])
         self.assertIsNone(r['fields']['budget']['value'])
+    def test_exact_ted_receipt(self):
+        lot1="5.1.  Lot: LOT-0001\nDeadline for requesting additional information: 01/01/2099 09:00:00 (UTC+00:00)\nDeadline for receipt of tenders: 13/01/2099 11:00:00 (UTC+00:00)"
+        lot2="5.1.  Lot: LOT-0002\nDeadline for receipt of tenders: 13/01/2099 13:00:00 (UTC+02:00)"
+        r=prepare({'text':lot1+'\n'+lot2})
+        self.assertEqual(r['fields']['deadline']['value'],'2099-01-13T11:00:00Z')
+        self.assertIn('receipt of tenders',r['fields']['deadline']['evidence'])
+        for bad in (lot2.replace('13:00','14:00'),lot2.split('\n')[0],lot2.replace(' (UTC+02:00)',''),lot2.replace('13/01/2099','31/02/2099')):
+            r=prepare({'text':lot1+'\n'+bad})
+            self.assertIsNone(r['fields']['deadline']['value'])
+        r=prepare({'text':lot1.replace('2099','2000')})
+        self.assertEqual(r['decision'],'No bid')
     def test_cost(self):
         self.assertEqual(cost({'ms':500},600,'.30',30,'.20','.01'),'5.5050')
         with self.assertRaises(ValueError):cost({'ms':500},-1,0,1,1,1)
