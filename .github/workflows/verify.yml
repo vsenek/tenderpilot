@@ -165,13 +165,14 @@ jobs:
           profile="$RUNNER_TEMP/playwright-seccomp.json"
           curl -fsSL --max-time 30 --retry 2 https://raw.githubusercontent.com/microsoft/playwright/v1.62.0/utils/docker/seccomp_profile.json -o "$profile"
           printf '%s  %s\n' cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849 "$profile" | sha256sum -c
+          PYTHONPATH=tools/pilot_flow python -B -c 'from pathlib import Path; import autonomous as a, sys; a.chromium_profile(Path(sys.argv[1]), Path(sys.argv[2]))' "$profile" "$RUNNER_TEMP/chromium.json"
           docker build -f tools/pilot_flow/Dockerfile.qa -t tenderpilot-qa:check .
           echo "QA_IMAGE=$(docker image inspect -f '{{.Id}}' tenderpilot-qa:check)" >> "$GITHUB_ENV"
       - name: Probe sandboxed headless Chromium startup
         run: |
           set -eu
           docker run --rm --init --network none --read-only --pull never --cap-drop ALL \
-            --security-opt no-new-privileges --security-opt "seccomp=$RUNNER_TEMP/playwright-seccomp.json" \
+            --security-opt no-new-privileges --security-opt "seccomp=$RUNNER_TEMP/chromium.json" \
             --user "$(id -u):$(id -g)" --pids-limit 512 --memory 3g --cpus 2 --shm-size 512m \
             --tmpfs /tmp:rw,nosuid,nodev,size=2g,mode=1777 -e HOME=/tmp "$QA_IMAGE" node -e \
             'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({chromiumSandbox:true,args:["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND","--disable-sync"]}); try {const p=await b.newPage(); await p.goto("about:blank"); console.log("Chromium sandbox startup PASS");} finally {await b.close()}})().catch(e=>{console.error(e.message);process.exitCode=1});'

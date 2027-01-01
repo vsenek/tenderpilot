@@ -89,6 +89,7 @@ python3 -B tools/pilot_flow/autonomous.py "$HOME/.local/state/tenderpilot-agent/
 запрещено. Профиль seccomp из [официального Playwright v1.62.0](https://github.com/microsoft/playwright/blob/v1.62.0/utils/docker/seccomp_profile.json)
 проверяется по SHA-256 перед использованием; это ограниченный профиль Docker,
 который разрешает Chromium создавать пользовательские пространства имён.
+После проверки SHA-256 координатор создаёт копию профиля с разрешением системного вызова chroot для песочницы Chromium. Права контейнера остаются ограничены через --cap-drop=ALL.
 CAP_SYS_ADMIN, privileged, host IPC и сеть не включаются. В контейнере используется headless Chromium из установленного Playwright с явно включённым sandbox; обычная CI-проверка также запускает стандартный браузер. На Mac для ручной
 проверки SHA используйте `shasum -a 256 "$profile"`.
 Если Chromium с включённым sandbox не стартует, результат BLOCK,

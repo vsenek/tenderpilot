@@ -71,6 +71,18 @@ def profile_path(path):
     return path
 
 
+def chromium_profile(source, target):
+    # The upstream Docker profile gates chroot on CAP_SYS_CHROOT. Chromium
+    # needs it inside its own user namespace, not in the parent container.
+    raw = source.read_bytes()
+    s.require(s.digest(raw) == PLAYWRIGHT_SECCOMP_SHA, 'unexpected seccomp profile')
+    profile = json.loads(raw)
+    profile['syscalls'].append(dict(names=['chroot'], action='SCMP_ACT_ALLOW'))
+    with target.open('x') as stream:
+        json.dump(profile, stream)
+    return target
+
+
 def docker_check(image, files, out, seccomp=None):
     """Run candidate code only inside a no-network disposable container."""
     s.require(bool(IMAGE.fullmatch(image)), 'use immutable local QA image ID')
@@ -93,7 +105,7 @@ def docker_check(image, files, out, seccomp=None):
            '-e', 'HOME=/tmp', '-e', 'PILOT_AI=0', '-e', 'PILOT_TED=0', '-e', 'PILOT_QA_HEADLESS=1',
            ]
     if seccomp:
-        cmd.extend(['--security-opt', 'seccomp='+str(seccomp)])
+        cmd.extend(['--security-opt', 'seccomp='+str(chromium_profile(seccomp, out.parent / (out.name + '-chromium.json')))])
     cmd.extend([image, 'python', '-B', 'tools/pilot_flow/session.py', 'check', '/results/evidence'])
     # Environment only affects Docker client; no application credentials are mounted or passed.
     env = {k: os.environ[k] for k in ('PATH', 'HOME') if k in os.environ}

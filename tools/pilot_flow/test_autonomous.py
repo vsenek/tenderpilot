@@ -21,6 +21,19 @@ class AutonomousTest(unittest.TestCase):
         self.calls = []
         self.fail_review_once = True
 
+    def test_chromium_profile(self):
+        src = self.job.parent / 'base.json'
+        dst = self.job.parent / 'chromium.json'
+        src.write_text('{"defaultAction":"SCMP_ACT_ERRNO","syscalls":[]}')
+        with patch.object(a, 'PLAYWRIGHT_SECCOMP_SHA', s.digest(src.read_bytes())):
+            a.chromium_profile(src, dst)
+            expected = json.loads(src.read_text())
+            expected['syscalls'].append(dict(names=['chroot'], action='SCMP_ACT_ALLOW'))
+            self.assertEqual(json.loads(dst.read_text()), expected)
+            src.write_text('{}')
+            with self.assertRaises(ValueError):
+                a.chromium_profile(src, dst)
+
     def fake_ask(self, job, role, packet):
         self.calls.append(role)
         answer = dict(packet=packet['packet'], status='PASS', note='Fixture only')
