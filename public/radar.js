@@ -49,7 +49,7 @@ function forecast(p,terms){
     ledger=[...events].sort(([a],[b])=>a-b).map(([day,net])=>({day,balance:balance+=net}));
     gap=Math.max(0,...ledger.map(row=>-row.balance));
   }
-  const shortfall=gap===null||!valid('cash')?null:Math.max(0,gap-Math.round(p.cash));
+  const shortfall=gap===null||!valid('cash')?null:Math.max(0,gap-Math.round(p.cash*100));
   return {price,cost,floor,profit,gap,shortfall,ledger,standard,minWords};
 }
 function assess(n,p,values,now=Date.now()){
