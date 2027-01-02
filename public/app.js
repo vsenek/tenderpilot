@@ -3,6 +3,28 @@ const i18n = (() => {
 // Non-DOM consumers use the original English messages.
 if(!document.createTreeWalker)return {set:(e,value)=>e.textContent=value,placeholder:()=> 'Unknown'};
 const ru = {
+  'Source':'Источник',
+  'TED + my documents':'TED и мои документы',
+  'Sample bids':'Учебные примеры',
+  'Bid status':'Статус тендера',
+  'Language pair in my profile':'Языковая пара из профиля',
+  'First seen today in TED':'Впервые найдено сегодня в TED',
+  'Reset filters':'Сбросить фильтры',
+  'Results':'Найдено',
+  'How estimates work':'Как считаем',
+  'For review':'К рассмотрению',
+  'At target or above':'Маржа не ниже цели',
+  'Check terms':'Уточнить условия',
+  'Below target or loss':'Ниже цели или убыток',
+  'All':'Все',
+  'Open online version ↗':'Открыть онлайн-версию ↗',
+  'Offline view. TED updates are available online.':'Статическая версия. Обновление TED доступно онлайн.',
+  'No matches. Change the filters or search.':'Ничего не найдено. Измените условия или поисковый запрос.',
+  'No notices in this source.':'В этом источнике пока нет тендеров.',
+  'Try examples':'Открыть примеры',
+  'Last checked':'Проверено',
+  'No guaranteed volume.':'Нет гарантированного объёма.',
+
   'Send the full text of all selected documents to OpenAI for this review only.':'Отправить полный текст всех выбранных документов в OpenAI только для этого разбора.',
   'Server rules':'Правила сервера','Rules + OpenAI':'Правила + OpenAI',
   'AI extraction unavailable. Showing local matches only.':'OpenAI недоступен. Показаны результаты проверки по правилам.',
@@ -23,7 +45,7 @@ const ru = {
   "Refresh TED": "Обновить TED",
   "Potential matches": "Могут подойти",
   "Language matches": "Совпадают языки",
-  "Meets target": "Маржа достигнута",
+  "Meets target": "Маржа не ниже цели",
   "Missing terms": "Не хватает данных",
   "Excluded": "Исключены",
   "My documents": "Мои документы",
@@ -109,12 +131,13 @@ Object.assign(ru,{
 "Open UNGM notice":"Открыть в UNGM","Open TED notice":"Открыть в TED","Your quote (€)":"Ваша цена (€)","Client pays on day":"День оплаты заказчиком","Check input values":"Проверьте значения","Quote":"Цена","Break-even":"Порог окупаемости","Target quote":"Целевая цена","Profit":"Прибыль","Open bid review":"Разобрать заявку","Save estimate":"Сохранить расчёт","Remove from radar":"Удалить из списка","Reset terms":"Сбросить условия","Save to radar":"Сохранить в тендерах",
 "No results here. Choose All notices to inspect exclusions or edit the agency profile.":"Ничего не найдено. Выберите «Все тендеры», чтобы проверить причины исключения, или измените профиль бюро.",
 "Checking TED for translation and interpreting notices…":"Ищем тендеры на письменный и устный перевод в TED…",
-"Open the hosted radar for TED refreshes":"Открыть сайт для обновления TED","Storage unavailable. Changes last until reload.":"Хранилище недоступно. Изменения пропадут при перезагрузке.",
+"Storage unavailable. Changes last until reload.":"Хранилище недоступно. Изменения пропадут при перезагрузке.",
 "TED metadata. Confirm lot, time zone, languages, volumes and eligibility in the original notice.":"Данные TED. Сверьте лот, часовой пояс, языки, объём и условия участия с оригиналом.",
 "Local":"В браузере","My document":"Мой документ","Imported tender":"Загруженный тендер","Radar":"Тендеры","Browser rules":"Проверка в браузере","Translation tender":"Тендер на перевод","Tender review":"Разбор тендера","Technical manual · EN to DE":"Техническая инструкция · EN → DE",
 "Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
 "Submission deadline":"Срок подачи","Budget":"Бюджет","Payment term (days)":"Срок оплаты в днях","Penalties":"Штрафы","Eligibility":"Условия участия","Unconfirmed":"Нет подтверждения","No single supporting passage found.":"Не удалось найти однозначную цитату.",
 "Payment exceeds 30 days. Check the funding gap.":"Срок оплаты больше 30 дней. Проверьте кассовый разрыв.","Confirm the penalty trigger and cap.":"Уточните основания и предел штрафа.","Verify eligibility before preparing the bid.":"Перед подготовкой заявки проверьте условия участия.","Browser rules only. Check dates and terms against the full notice.":"Разбор выполнен в браузере. Сверьте даты и условия с полным текстом.",
+"No guaranteed volume. Confirm the order size before pricing.":"Объём не гарантирован. Уточните размер заказа перед расчётом цены.",
 "The isolated document parser is unavailable. Use readable text or TXT.":"Изолированный обработчик документов недоступен. Вставьте читаемый текст или выберите TXT.","Multiple lots. Select the applicable lot and terms before pricing.":"Несколько лотов. Выберите конкретный лот и его условия перед расчётом.","Framework value is not a guaranteed order or lot price. Confirm the actual scope.":"Стоимость рамочного соглашения не гарантирует заказ или цену лота. Уточните объём.","Exact submission cutoff differs or is incomplete by lot. Confirm the original notice.":"Точные сроки подачи различаются или указаны не для всех лотов. Сверьте исходное объявление.","Submission cutoff has passed. Check for an extension.":"Срок подачи истёк. Проверьте продление.","Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
 "Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
@@ -123,7 +146,7 @@ Object.assign(ru,{
 Object.assign(ru,{
   'Delete review':'Удалить разбор','Delete failed.':'Не удалось удалить разбор.',
   'Choose TXT, PDF or DOCX.':'Выберите TXT, PDF или DOCX.',
-  'UNGM archive':'Архив UNGM','Cached TED':'Копия TED','TED unavailable':'TED недоступен',
+  'UNGM archive':'Архив UNGM','TED live':'Актуальные данные TED','Cached TED':'Копия TED','TED unavailable':'TED недоступен',
   'Archive only':'Только архив','Standard rate estimate':'Расчёт по стандартной ставке',
   'Enter the advance explicitly (0 if none). Convert working days to calendar days.':'Укажите аванс (0, если его нет). Переведите рабочие дни в календарные.',
   'New tender':'Новый тендер','No active results. Check filters, import a tender or try sample bids.':'Ничего не найдено. Проверьте фильтры, загрузите тендер или откройте примеры.',
@@ -137,8 +160,8 @@ const messages = [
  [/^Unpriced work uses your €([\d.]+)\/word rate.*$/, 'Если объём известен, а цена нет, используем ставку $1 €/слово. Минимальный объём рассчитан для письменного перевода. Раскройте тендер, чтобы ввести свои данные.'],
  [/^Costs, margin and supplier timing come from (.*)\. Edits here apply to this bid only\.$/,'Расходы, маржа и срок оплаты исполнителям взяты из профиля «$1». Правки действуют только для этой заявки.'],
  [/^Your scenario .* on day (\d+)\. Same-day payments net\.$/,'Введите суммы без НДС. День оплаты всех расходов — $1. Поступления и расходы за день суммируются.'],
- [/^Day (\d+)$/,'День $1'],[/^([\d.]+)% margin$/,'Маржа $1%'],[/^([\d,]+) words for target$/,'Слов для целевой маржи — $1'],
- [/^(€.+) min\.$/,'Минимум $1'],[/^(€.+) profit$/,'Прибыль $1'],[/^(€.+) cash needed$/,'Нужно $1'],[/^Short by (.+)$/,'Не хватает $1'],
+ [/^Day (\d+)$/,'День $1'],[/^(-?[\d.]+)% margin$/,'Маржа $1%'],[/^([\d,]+) words for target$/,'Слов для целевой маржи — $1'],
+ [/^(€.+) min\.$/,'Минимум $1'],[/^-€(.+) profit$/,'Убыток €$1'],[/^(€.+) profit$/,'Прибыль $1'],[/^(€.+) cash needed$/,'Нужно $1'],[/^Short by (.+)$/,'Не хватает $1'],
  [/^Minimum quote for (.+?)% margin is /,'Минимальная цена при марже $1% — '],
  [/This exceeds the stated budget by /,'Превышение бюджета — '],[/Proposed quote exceeds budget\./,'Цена выше бюджета.'],[/Raise your quote by /,'Увеличьте цену на '],
  [/Funding shortfall:? /,'Не хватает '],[/^8 UNGM notices · snapshot 31 Dec 2026\. /,'8 тендеров UNGM на 31 декабря 2026 г. '],
@@ -277,6 +300,10 @@ function local(text){
   }else if(/\bframework agreement\b/i.test(text)&&fields.budget.value!==null){
     fields.budget={value:null,evidence:null};
     risks.push('Framework value is not a guaranteed order or lot price. Confirm the actual scope.');
+  }
+  if(fields.words.value!==null && /\bno\s+(?:guaranteed\s+(?:minimum\s+)?(?:volume|quantity|word\s+count)|minimum\s+(?:volume|quantity|word\s+count)\s+(?:is\s+)?guaranteed)\b/i.test(text)){
+    fields.words={value:null,evidence:null};
+    risks.push('No guaranteed volume. Confirm the order size before pricing.');
   }
   if(+fields.payment_days.value>30) risks.push('Payment exceeds 30 days. Check the funding gap.');
   if(fields.penalties.value) risks.push('Confirm the penalty trigger and cap.');
@@ -529,7 +556,7 @@ async function initialize(){
   render(example);
   window.workspace=startRadar();
   calculate();
-  el('new').disabled=el('history').disabled=el('profile').disabled=false;
+  el('createBid').disabled=el('new').disabled=el('history').disabled=el('profile').disabled=false;
 }
 
 function languagePairs(text){

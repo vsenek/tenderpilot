@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TenderPilot · Agency workspace</title>
-<link rel="stylesheet" href="styles.css?v=018e451a28">
-<script defer src="app.js?v=1057fbbea0"></script>
-<script defer src="radar.js?v=09f6e40db4"></script>
+<link rel="stylesheet" href="styles.css?v=13c428e3f0">
+<script defer src="app.js?v=843e4add2e"></script>
+<script defer src="radar.js?v=c615acec7a"></script>
 </head><body>
 <header><nav>
 <a class="brand" href="#radar"><i aria-hidden="true"></i>TenderPilot</a>
@@ -16,13 +16,19 @@
 <main>
 <div class="kicker" id="agency"></div>
 <div id="radarView">
-<div class="row wrap heading"><div><h1>Tender radar</h1></div><button class="primary" id="refresh">Refresh TED</button></div>
-<p role="status" id="storageWarning"></p><p><a href="pilot.html">Pilot &amp; sample</a> · <a href="legal.html">Privacy &amp; terms</a></p><p id="feed" role="status"></p>
-<div id="totals"></div>
-<div class="filters"><select aria-label="Filter results" id="filter"><option value="eligible">Potential matches</option><option value="today">New today</option><option value="exact">Language matches</option><option value="good">Meets target</option><option value="missing">Missing terms</option><option value="blocked">Excluded</option><option value="mine">My documents</option><option value="archive">UNGM archive</option><option value="cached">Cached TED</option><option value="all">All notices</option></select>
-<input type="search" id="search" aria-label="Search" placeholder="Search buyers or titles">
-<button id="examples">Try sample bids</button></div>
-<p class="note" id="basis"></p><div id="board"></div>
+<div class="row wrap heading"><h1>Tender radar</h1><button class="primary" disabled id="createBid">New tender</button></div>
+<p role="status" id="storageWarning"></p>
+<div class="desk">
+<div class="controls"><label><span>Source</span><select id="filter"><option value="all">TED + my documents</option><option value="mine">My documents</option><option value="archive">UNGM archive · 31 Dec 2026</option><option value="cached">Cached TED</option><option value="demo">Sample bids</option></select></label>
+<input type="search" id="search" aria-label="Search" placeholder="Search buyers or titles"></div>
+<div id="totals" role="group" aria-label="Bid status"></div>
+<div class="refine"><label><input type="checkbox" id="exact"> <span>Language pair in my profile</span></label>
+<label id="todayLabel"><input type="checkbox" id="today"> <span>First seen today in TED</span></label>
+<button id="clear">Reset filters</button></div>
+</div>
+<div class="sync" id="sync"><div role="status" id="feed"></div><button id="refresh">Refresh TED</button></div>
+<div class="row wrap resultsBar"><div role="status"><span>Results</span> <b id="found"></b></div><details><summary>How estimates work</summary><p class="note" id="basis"></p></details></div>
+<div id="board"></div><p class="resources"><a href="pilot.html">Pilot &amp; sample</a> · <a href="legal.html">Privacy &amp; terms</a></p>
 </div>
 <div id="reviewView" hidden>
 <div class="row wrap toolbar"><span id="mode"></span><button id="history" disabled>History</button><button class="primary" id="new" disabled>New review</button></div>

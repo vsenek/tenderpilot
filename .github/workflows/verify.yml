@@ -1,7 +1,7 @@
 name: TenderPilot verification
 on:
   push:
-    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, main]
+    branches: [fix/ted-deadlines-browser-checks, pilot/commercial-readiness, fix/agent-loop-unattended, fix/public-launch-acceptance, pilot/launch-candidate-20270101, pilot/design-staging-20270101, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -77,6 +77,15 @@ jobs:
         run: python browser_check.py
       - name: Check every profile option and pinned actions in both languages
         run: node qa/profile.cjs
+      - name: Rehearse two private accounts on ephemeral loopback
+        run: python qa/staging_browser.py "$RUNNER_TEMP/design"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-preview
+          path: ${{ runner.temp }}/design
+          retention-days: 7
+          if-no-files-found: warn
       - name: Build pilot image
         run: docker build -t tenderpilot:check .
       - name: Smoke test isolated parser in separate no-network container
@@ -149,7 +158,7 @@ jobs:
           if docker exec -e PILOT_BACKUP_MARKER=/data/missing tp-monitor python monitor.py private; then exit 1; fi
 
   offline_agent_qa:
-    if: github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/pilot/design-staging-20270101' || github.ref == 'refs/heads/pilot/launch-candidate-20270101' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

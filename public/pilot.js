@@ -29,3 +29,20 @@ form.onsubmit=async e=>{
   }catch{result.textContent+='\nNo receipt confirmed. Retry using the same options; no payment or booking was made.'}
   finally{button.disabled=false}
 };
+
+const volume=document.getElementById('volume');
+const money=new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:2});
+function priceOrder(){
+  const words=volume.valueAsNumber;
+  const supplier=words*85/1000;
+  const cost=supplier+250;
+  const quote=Math.ceil(cost*400/3)/100;
+  const unit=Math.ceil(quote*10000/words)/10000;
+  document.getElementById('quantity').textContent=words.toLocaleString('en-IE')+' words';
+  document.getElementById('supplier').textContent=money.format(supplier);
+  document.getElementById('reserve').textContent=money.format(cost);
+  document.getElementById('minimum').textContent=money.format(quote);
+  document.getElementById('unit').textContent='≈ €'+unit+' / word';
+}
+volume.oninput=priceOrder;
+priceOrder();

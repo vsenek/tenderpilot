@@ -32,7 +32,7 @@ async function run(browser,width){
      const bad=[],w=document.documentElement.clientWidth;
      if(document.documentElement.scrollWidth>w+1)bad.push('page');
      if(getComputedStyle(document.querySelector('nav')).display!=='flex')bad.push('stylesheet');
-     for(const e of document.querySelectorAll('button,.tabs a,summary,summary div,.metrics div,#totals div,dialog')){
+     for(const e of document.querySelectorAll('button,.tabs a,summary,summary div,.metrics div,#totals button,dialog')){
        const r=e.getBoundingClientRect();if(!r.width||!r.height)continue;
        if(r.left< -1||r.right>w+1||e.scrollWidth>e.clientWidth+1)bad.push(e.id||e.tagName);
      }
@@ -84,11 +84,11 @@ async function run(browser,width){
  assert(await $('#settings').isVisible());
  await $('#form [name=pairs]').fill('EN-AR, EN-FR');await click('#form .primary');
  await p.reload();assert.match(await $('#agency').innerText(),/QA Studio/i);
- await click('#examples');assert.equal(await $('#board details').count(),3);
+ await $('#filter').selectOption('demo');assert.equal(await $('#board details').count(),3);
  await $('#search').fill('zz_no_hit');
  await switchTo('ru');assert.equal(await $('#search').inputValue(),'zz_no_hit');
- assert.match(await $('#board').innerText(),/Ничего не найдено\. Проверьте фильтры/);await switchTo('en');assert.equal(await $('#board details').count(),0);
- await $('#search').fill('');await $('#filter').selectOption('good');
+ assert.match(await $('#board').innerText(),/Ничего не найдено\. Измените условия/);await switchTo('en');assert.equal(await $('#board details').count(),0);
+ await $('#search').fill('');await click('[data-status="good"]');
  assert.equal(await $('#board details').count(),1);
  await $('#board summary').press('Enter');await shot('card');await switchTo('ru');await shot('ru-card',false);await switchTo('en');
  await p.getByRole('button',{name:'Open bid review'}).click();await state('review');

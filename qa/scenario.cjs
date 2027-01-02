@@ -13,7 +13,7 @@ for(const [_,tag,id,rest] of html.matchAll(/<(\w+) [^>]*?\bid="([^"]+)"([^>]*)>/
  const e=ids[id]=make(tag);e.id=id;e.value=e.initial=rest.match(/value="([^"]+)"/)?.[1]||'';
 }
 ids.planner.elements=['price','words','rate','fixed','target','advance','pay','collect'].map(k=>ids[k]);
-ids.filter.value='eligible';
+ids.filter.value='all';
 const form={};ids.form.elements={namedItem:k=>form[k]??=make('input')};
 const context=vm.createContext({
  document:{getElementById:id=>ids[id],createElement:make,querySelector:()=>make('a')},
@@ -28,9 +28,9 @@ const scenario=()=>vm.runInContext('scenario',context);
  assert.equal(scenario().minimum,973334);
  ids.profile.onclick();form.name.value='QA Studio';ids.form.onsubmit({preventDefault(){}});
  assert.equal(JSON.parse(storage.get('pilot.profile')).name,'QA Studio');
- ids.examples.onclick();assert.equal(ids.board.children.filter(e=>e.tag==='details').length,3);
+ ids.filter.value='demo';ids.filter.onchange();assert.equal(ids.board.children.filter(e=>e.tag==='details').length,3);
  ids.search.value='zz_no_hit';ids.search.oninput();assert.equal(ids.board.children.some(e=>e.tag==='details'),false);
- ids.search.value='';ids.filter.value='good';ids.filter.onchange();
+ ids.search.value='';ids.totals.children.find(e=>e.dataset.status==='good').onclick();
  const cards=ids.board.children.filter(e=>e.tag==='details');assert.equal(cards.length,1);
  cards[0].children[1].children.find(e=>e.textContent==='Open bid review').onclick();
  assert.equal(context.location.hash,'review');assert.equal(scenario().gap,370000);assert.equal(scenario().price-scenario().costs,470000);

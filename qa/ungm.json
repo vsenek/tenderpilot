@@ -9,9 +9,9 @@
   },
   {
     "url": "https://www.ungm.org/Public/Notice/303451",
-    "text": "Deadline on: 22-Jul-2026 23:59 (GMT -4.00)\ninto Arabic from English and French\n5,000,000 words",
+    "text": "Deadline on: 22-Jul-2026 23:59 (GMT -4.00)\ninto Arabic from English and French\nAnnual requirements estimated at 5,000,000 words.\nThere is no minimum quantity guaranteed by the United Nations.",
     "date": "22-Jul-2026",
-    "words": 5000000,
+    "words": null,
     "pairs": "EN-AR FR-AR",
     "note": "Выражение интереса, объём оценочный"
   },
@@ -41,9 +41,9 @@
   },
   {
     "url": "https://www.ungm.org/Public/Notice/223517",
-    "text": "Deadline on: 02-Feb-2024 23:59 (GMT -4.00)\n5,000,000 words",
+    "text": "Deadline on: 02-Feb-2024 23:59 (GMT -4.00)\nAnnual requirements estimated at 5,000,000 words.\nThere is no minimum quantity guaranteed by the United Nations.",
     "date": "02-Feb-2024",
-    "words": 5000000,
+    "words": null,
     "pairs": "",
     "note": "Запрос интереса, проверить референсы"
   },

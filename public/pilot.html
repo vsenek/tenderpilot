@@ -1,22 +1,34 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TenderPilot · Translation agency pilot</title><link rel="stylesheet" href="pilot.css?v=launch-acceptance"><script defer src="pilot.js?v=launch-acceptance"></script></head>
+<title>TenderPilot · Translation agency pilot</title><link rel="stylesheet" href="pilot.css?v=desk02"><script defer src="pilot.js?v=desk02"></script></head>
 <body><main>
-<nav><a class="brand" href="index.html#radar">TenderPilot</a><a href="#sample">Example</a><a href="#plans">Plans</a><a href="legal.html">Terms</a></nav>
-<section class="hero"><small>Translation agencies / Pilot</small>
-<h1>Which tenders are worth a quote?</h1>
-<p>Check who can bid, which languages the buyer needs and how much cash you’ll need before payment. Review the original notice alongside your own rates.</p>
-<a class="button" href="#request">Get a free sample</a> <a href="index.html#radar">Open radar ↗</a></section>
-<article id="sample"><small>UNFPA · UNFPA-USA-00026 · Lot 1</small>
+<nav><a class="brand" href="index.html#radar">TenderPilot</a><a href="#sample">Example</a><a href="#plans">Plans</a><a href="#request">Free sample</a><a href="legal.html">Terms</a></nav>
+<section class="hero">
+<div class="intro"><small>For translation agencies</small>
+<h1>What should you quote for this tender?</h1>
+<p>Check a translation tender against your language pairs and costs. See the minimum quote for your margin and the cash you’ll need before payment.</p>
+<div class="actions"><a class="button" href="index.html#radar">Open tender radar</a><a class="secondary" href="#sample">See a real notice</a></div></div>
+<aside aria-label="Illustrative quote">
+<div class="stamp"><small>Example quote</small><span>EN → RU</span></div>
+<label class="volume" for="volume">Order size <output id="quantity" for="volume">20,000 words</output></label>
+<input id="volume" type="range" min="5000" max="100000" step="5000" value="20000">
+<div class="rangeEnds"><span>5,000</span><span>100,000 words</span></div>
+<dl><div><dt>Supplier · €0.085 per word</dt><dd id="supplier">€1,700</dd></div><div><dt>Fixed costs</dt><dd>€250</dd></div><div><dt>Cash needed upfront</dt><dd id="reserve">€1,950</dd></div></dl>
+<small>Minimum quote for a 25% margin</small><div class="price" aria-live="polite"><output id="minimum">€2,600</output> <span id="unit">€0.13 / word</span></div>
+<div class="split" aria-hidden="true"></div>
+<div class="legend"><span>75% costs</span><b>25% margin</b></div>
+<p>Assumes no advance and suppliers paid first. The buyer has not guaranteed this volume.</p>
+</aside></section>
+<article id="sample"><small>Notice review  /  UNFPA-USA-00026  /  Lot 1</small>
 <h2>On-demand translation and localization</h2>
 <p>English into Russian is sublot 1.4. The buyer allows bids for one or more lots. Confirm whether bidding for only one sublot is allowed before pricing it.</p>
 <div class="grid"><div><small>Notice deadline</small><h3>17 Jan 2027 · 22:59 UTC</h3><p>17:59 GMT−5. Check amendments and the submission portal.</p></div><div><small>Decision</small><h3>Clarify volume first</h3><p>The summary gives no guaranteed word count. A framework agreement does not tell us how much work will be ordered.</p></div></div>
-<p><a href="https://www.ungm.org/Public/Notice/322443" rel="noreferrer">Read the original UNFPA notice ↗</a></p>
-<details open><summary>What would a profitable quote look like?</summary>
+<p><a class="secondary" href="https://www.ungm.org/Public/Notice/322443" rel="noreferrer">Read the original UNFPA notice ↗</a></p>
+<details open><summary>How the 20,000-word example works</summary>
 <p>Illustrative order only. At 20,000 words, €0.085 per word in supplier costs and €250 in fixed costs, delivery costs €1,950. For a 25% margin, quote at least €2,600 (€0.13 per word). With no advance and suppliers paid first, reserve €1,950.</p>
 <p>Ask for the rate sheet, minimum order size and payment trigger. Recalculate for each language pair.</p></details></article>
-<section id="plans"><small>Proposed monthly pilot rates · EUR</small><h2>Choose how many notices to review</h2>
-<div class="grid"><article><h3>Starter</h3><strong>€49</strong> / month<p>Daily shortlist in the radar and up to 5 reviewed notices per month.</p></article><article><h3>Professional</h3><strong>€149</strong> / month<p>Up to 25 reviews per month with a separate eligibility and cash-flow check.</p></article></div>
+<section id="plans"><small>Proposed monthly pilot rates · EUR</small><h2>Pilot pricing under review</h2>
+<div class="grid"><article><h3>Starter</h3><strong>€49</strong> / month<p>Proposed scope of 5 reviews per month and a daily shortlist.</p></article><article><h3>Professional</h3><strong>€149</strong> / month<p>Proposed scope of 25 reviews per month, including eligibility and cash flow.</p></article></div>
 <p>Preview only. These are proposed prices, not an offer. Orders and payments are disabled until the seller and service terms are confirmed.</p></section>
 <article id="request"><small>Free sample · No account</small><h2>Check a language pair</h2>
 <form><label>Language direction<select name="pair"><option>EN-RU</option><option>EN-FR</option><option>EN-ES</option><option>EN-AR</option><option>EN-ZH</option><option>FR-EN</option><option>AR-EN</option></select></label>
