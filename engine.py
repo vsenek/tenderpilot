@@ -258,6 +258,10 @@ def analyze(text, profile=None, *, documents=None):
     elif framework and fields["budget"]["value"] is not None:
         fields["budget"] = {"value": None, "evidence": None}
         risks.append("Framework value is not a guaranteed order or lot price. Confirm the actual scope.")
+    if fields["words"]["value"] is not None and re.search(
+            r"\bno\s+(?:guaranteed\s+(?:minimum\s+)?(?:volume|quantity|word\s+count)|minimum\s+(?:volume|quantity|word\s+count)\s+(?:is\s+)?guaranteed)\b", text, re.I):
+        fields["words"] = {"value": None, "evidence": None}
+        risks.append("No guaranteed volume. Confirm the order size before pricing.")
     scopes={pair for line in text.splitlines() if WORDS.search(line) for pair in pairs(line)}
     if len(scopes)>1:
         fields['words']={'value':None,'evidence':None}

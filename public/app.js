@@ -115,6 +115,7 @@ Object.assign(ru,{
 "Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
 "Submission deadline":"Срок подачи","Budget":"Бюджет","Payment term (days)":"Срок оплаты в днях","Penalties":"Штрафы","Eligibility":"Условия участия","Unconfirmed":"Нет подтверждения","No single supporting passage found.":"Не удалось найти однозначную цитату.",
 "Payment exceeds 30 days. Check the funding gap.":"Срок оплаты больше 30 дней. Проверьте кассовый разрыв.","Confirm the penalty trigger and cap.":"Уточните основания и предел штрафа.","Verify eligibility before preparing the bid.":"Перед подготовкой заявки проверьте условия участия.","Browser rules only. Check dates and terms against the full notice.":"Разбор выполнен в браузере. Сверьте даты и условия с полным текстом.",
+"No guaranteed volume. Confirm the order size before pricing.":"Объём не гарантирован. Уточните размер заказа перед расчётом цены.",
 "The isolated document parser is unavailable. Use readable text or TXT.":"Изолированный обработчик документов недоступен. Вставьте читаемый текст или выберите TXT.","Multiple lots. Select the applicable lot and terms before pricing.":"Несколько лотов. Выберите конкретный лот и его условия перед расчётом.","Framework value is not a guaranteed order or lot price. Confirm the actual scope.":"Стоимость рамочного соглашения не гарантирует заказ или цену лота. Уточните объём.","Exact submission cutoff differs or is incomplete by lot. Confirm the original notice.":"Точные сроки подачи различаются или указаны не для всех лотов. Сверьте исходное объявление.","Submission cutoff has passed. Check for an extension.":"Срок подачи истёк. Проверьте продление.","Server connected":"Сервер подключён","Browser only · text and TXT":"В браузере · текст и TXT","The server saves reviews and may send content to OpenAI. Use public or redacted documents.":"Сервер сохраняет разборы и может отправлять текст в OpenAI. Используйте открытые или обезличенные документы.","Local pattern matching. Use one term per line. PDF and DOCX require the server.":"Поиск по шаблонам в браузере. Каждое условие вводите с новой строки. Для PDF и DOCX нужен сервер.",
 "Check prefilled amounts and dates. Costs, margin, advance and supplier timing are example assumptions. Convert working days to calendar days.":"Проверьте суммы и даты. Расходы, маржа, аванс и сроки оплаты взяты из примера. Переведите рабочие дни в календарные.",
 "Check all fields and enter missing values in EUR.":"Проверьте поля и укажите недостающие суммы в евро.","Reading tender…":"Читаем документ…","Choose a file up to 4 MB.":"Выберите файл до 4 МБ.","Use up to 80,000 characters.":"Максимум 80 000 символов.","Paste the text or start the server for PDF and DOCX.":"Вставьте текст или запустите сервер для PDF и DOCX.","Paste text or select a document.":"Вставьте текст или выберите документ.",
@@ -277,6 +278,10 @@ function local(text){
   }else if(/\bframework agreement\b/i.test(text)&&fields.budget.value!==null){
     fields.budget={value:null,evidence:null};
     risks.push('Framework value is not a guaranteed order or lot price. Confirm the actual scope.');
+  }
+  if(fields.words.value!==null && /\bno\s+(?:guaranteed\s+(?:minimum\s+)?(?:volume|quantity|word\s+count)|minimum\s+(?:volume|quantity|word\s+count)\s+(?:is\s+)?guaranteed)\b/i.test(text)){
+    fields.words={value:null,evidence:null};
+    risks.push('No guaranteed volume. Confirm the order size before pricing.');
   }
   if(+fields.payment_days.value>30) risks.push('Payment exceeds 30 days. Check the funding gap.');
   if(fields.penalties.value) risks.push('Confirm the penalty trigger and cap.');
