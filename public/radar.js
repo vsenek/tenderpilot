@@ -168,7 +168,7 @@ function startRadar(){
     rows.sort((x,y)=>x.a.priority-y.a.priority||Number(y.a.exact)-Number(x.a.exact)||(y.a.profit||0)-(x.a.profit||0)||String(x.n.day).localeCompare(String(y.n.day)));
     const todayAllowed=filter==='all'&&fresh;
     $('todayLabel').hidden=!todayAllowed;
-    $('refresh').parentElement.hidden=filter!=='all'&&!offline;
+    $('sync').hidden=filter!=='all'&&!offline;
     if(!todayAllowed)$('today').checked=false;
     const query=$('search').value.trim().toLowerCase();
     const filtered=rows.filter(({n,a})=>
@@ -399,7 +399,7 @@ function startRadar(){
   if(offline){
     $('refresh').hidden=true;
     i18n.set($('feed'),'Offline view. TED updates are available online.');
-    const hosted=add($('feed').parentElement,'a','Open online version ↗','action');
+    const hosted=add($('sync'),'a','Open online version ↗','action');
     hosted.target='_blank';hosted.rel='noopener noreferrer';
     hosted.href='https://tenderpilot-agency-radar.courteoushymn8.chatgpt.site/';
   }

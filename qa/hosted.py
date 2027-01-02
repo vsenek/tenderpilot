@@ -40,7 +40,7 @@ with sync_playwright() as pw:
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.goto(origin+'/index.html#radar')
     expect(page.locator('#board details')).to_have_count(1)
-    page.select_option('#filter','today')
+    page.check('#today')
     expect(page.locator('#board details')).to_have_count(1)
     page.locator('.tabs a[href="#review"]').click()
     page.locator('#new').click()

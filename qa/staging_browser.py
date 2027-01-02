@@ -92,7 +92,7 @@ def exercise(browser, url, width, output):
         expect(p.locator('#request')).to_be_in_viewport()
         check_receipt(p)
         p.goto(url+'/#radar')
-        p.click('#examples')
+        p.select_option('#filter','demo')
         expect(p.locator('#board details').first).to_be_visible()
         layout('radar')
         p.click('#languages [lang=ru]')
