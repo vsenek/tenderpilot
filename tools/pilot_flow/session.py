@@ -150,7 +150,7 @@ def check(files, out):
                                          cwd=path, env=env, timeout=100, capture_output=True)
                 results[name] = 'PASS' if process.returncode == 0 else 'BLOCK'
                 if name in ('browser', 'profile_browser', 'server_browser') and process.returncode:
-                    for hint in ('BROWSER_NOT_FOUND', 'SIGABRT', 'Cannot find module', 'launch:', 'overflow', 'sandbox'):
+                    for hint in ('BROWSER_NOT_FOUND', 'SIGABRT', 'Cannot find module', 'launch:', 'overflow overlap', 'overflow page', 'overflow BUTTON', 'overflow SUMMARY', 'overflow DIV', 'overflow profile action', 'overflow clipped', 'overflow', 'sandbox'):
                         if hint.encode() in process.stderr:
                             results[name] = 'BLOCK ' + hint
                             break

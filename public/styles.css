@@ -255,3 +255,16 @@ dialog::backdrop{background:#0b282573}
  .sync{margin-bottom:16px}
  .resources a{margin-block:4px}
 }
+
+#board details:not([open])>.body{display:none}
+#board summary>*{max-width:100%;min-width:0}
+#board summary em{max-width:100%;overflow-wrap:anywhere}
+.desk,.controls,.controls label,.refine,.sync,.resultsBar details{min-width:0}
+.desk{grid-template-columns:minmax(0,1fr)}
+#totals button{min-width:0;overflow-wrap:anywhere}
+#totals button b{flex:none}
+@media(max-width:520px){
+ .controls label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .controls select{width:100%;font-size:.875rem}
+ .sync .action{justify-content:center;width:100%}
+}
