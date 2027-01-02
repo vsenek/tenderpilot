@@ -146,7 +146,7 @@ Object.assign(ru,{
 Object.assign(ru,{
   'Delete review':'Удалить разбор','Delete failed.':'Не удалось удалить разбор.',
   'Choose TXT, PDF or DOCX.':'Выберите TXT, PDF или DOCX.',
-  'UNGM archive':'Архив UNGM','Cached TED':'Копия TED','TED unavailable':'TED недоступен',
+  'UNGM archive':'Архив UNGM','TED live':'Актуальные данные TED','Cached TED':'Копия TED','TED unavailable':'TED недоступен',
   'Archive only':'Только архив','Standard rate estimate':'Расчёт по стандартной ставке',
   'Enter the advance explicitly (0 if none). Convert working days to calendar days.':'Укажите аванс (0, если его нет). Переведите рабочие дни в календарные.',
   'New tender':'Новый тендер','No active results. Check filters, import a tender or try sample bids.':'Ничего не найдено. Проверьте фильтры, загрузите тендер или откройте примеры.',

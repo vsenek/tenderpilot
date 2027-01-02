@@ -20,6 +20,20 @@ function deadlineStamp(n){
   const date=Date.parse(m[1]+'T00:00:00Z'),stamp=Date.parse(n.day);
   return Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===m[1]&&Number.isFinite(stamp)?stamp:null;
 }
+// Python feed timestamps use microseconds; JavaScript clocks use milliseconds.
+// Keep cutoff parsing unchanged and validate the rest of the snapshot timestamp.
+function feedStamp(at){
+  if(typeof at!=='string')return null;
+  return deadlineStamp({day:at.replace(/(\.\d{3})\d{1,3}(?=Z$|[+-]\d{2}:\d{2}$)/,'$1')});
+}
+// Match the existing 15-minute window and monitor's five-minute clock tolerance.
+function feedIsFresh(data,now=Date.now()){
+  if(!Array.isArray(data?.rows)||data.stale)return false;
+  const at=feedStamp(data.at);
+  if(at===null)return false;
+  const age=now-at;
+  return age>=-300000&&age<900000;
+}
 // Use integer cents, thousandths of a euro per word and tenths of a percent.
 function validNumber(x,min,max,scale=1){
   return Number.isFinite(x)&&x>=min&&x<=max&&Math.round(x*scale)/scale===x;
@@ -81,7 +95,7 @@ function assess(n,p,values,now=Date.now()){
   if(reasons.length){status='Excluded';group='blocked';priority=6}
   return {terms,...money,fit,exact:matches.length>0,status,group,priority,reasons,warnings,cutoff};
 }
-if(typeof module!=='undefined')module.exports={forecast,assess,examples,notices,defaults};
+if(typeof module!=='undefined')module.exports={forecast,assess,examples,notices,defaults,feedIsFresh};
 else initialize();
 function startRadar(){
   const $=id=>document.getElementById(id);
@@ -109,7 +123,7 @@ function startRadar(){
   }
   if(!Array.isArray(imports))imports=[];
   imports=imports.filter(n=>typeof n?.id==='string'&&n.id.startsWith('import-')&&n.review?.fields);
-  if(!Array.isArray(live.rows)||!Number.isFinite(Date.parse(live.at)))live={rows:[]};
+  if(!Array.isArray(live.rows)||feedStamp(live.at)===null)live={rows:[]};
   live.rows=live.rows.filter(n=>/^\d+-\d{4}$/.test(n?.id));
   if(!estimates||typeof estimates!=='object'||Array.isArray(estimates))estimates={};
   for(const key of Object.keys(defaults)){
@@ -268,23 +282,28 @@ function startRadar(){
       d.querySelector('.values').oninput();
     }
   }
+  function showFeedStatus(unavailable=false){
+    const stamp=feedStamp(live.at);
+    const snapshot=stamp===null?'':' · Cached TED · '+live.rows.length+' · '+new Date(stamp).toISOString();
+    if(unavailable)i18n.set($('feed'),'TED unavailable'+snapshot);
+    else i18n.set($('feed'),(fresh?'TED live':'Cached TED')+' · '+live.rows.length+' · '+new Date(stamp).toISOString());
+  }
   async function refresh(){
     lastCheck=Date.now();
     $('refresh').disabled=true;
     i18n.set($('feed'),'Checking TED for translation and interpreting notices…');
-    const info='';
     try{
       const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(22000)});
       if(!response.ok)throw Error((await response.json()).error);
       const data=await response.json();
-      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||!Number.isFinite(Date.parse(data.at)))throw Error();
-      fresh=!data.stale&&Math.abs(Date.now()-Date.parse(data.at))<900000;
+      if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||feedStamp(data.at)===null)throw Error();
+      fresh=feedIsFresh(data);
       live=data;save('feed',live);
-      i18n.set($('feed'),info+(fresh?'TED':'Cached TED')+' ('+live.rows.length+') · '+new Date(live.at).toISOString().slice(0,16).replace('T',' ')+' UTC');
+      showFeedStatus();
       if(!demo)redraw();
     }catch(error){
       fresh=false;
-      i18n.set($('feed'),info+'TED unavailable'+(live.at?' · Cached TED · '+live.at:''));
+      showFeedStatus(true);
       if(!demo)redraw();
     }finally{$('refresh').disabled=false}
   }
@@ -384,9 +403,9 @@ function startRadar(){
   setInterval(()=>{
     if(!document.hidden&&!demo&&!$('refresh').hidden&&!$('refresh').disabled&&
        (Date.now()-lastCheck>= (fresh?900000:300000)||dayKey()!==new Date(lastCheck).toLocaleDateString('sv-SE')))refresh();
-    if(fresh&&Date.now()-Date.parse(live.at)>=900000){
+    if(fresh&&!feedIsFresh(live)){
       fresh=false;
-      i18n.set($('feed'),'Cached TED · '+live.at);
+      showFeedStatus();
       if(!demo)redraw();
     }
     if($('radarView').hidden||demo)return;
