@@ -6,6 +6,73 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import server
 
+# Replay requests in a fresh in-memory bucket. Only the operator reads the inbox.
+INTAKE = """
+import worker from './worker.mjs';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+const rows = new Map(), origin = 'https://fixture.invalid';
+const env = {INBOX_KEY:randomUUID(), BUCKET:{
+  async get(key){return rows.get(key)},
+  async put(key,value,opts={}){
+    if(opts.onlyIf && rows.has(key)) return null;
+    const row={key,uploaded:new Date(),customMetadata:opts.customMetadata};
+    rows.set(key,row);
+    return row;
+  },
+  async list({prefix}){return {objects:[...rows.values()].filter(r=>r.key.startsWith(prefix))}}
+}};
+const run=(path,opts)=>worker.fetch(new Request(origin+'/api/'+path,opts),env);
+let receipt;
+for(const body of JSON.parse(readFileSync(0,'utf8'))){
+  const res=await run('sample',{method:'POST',body,headers:{
+    Origin:origin,'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body))
+  }});
+  if(!res.ok) throw Error('Rejected sample');
+  receipt=await res.json();
+}
+const inbox=await run('inbox',{headers:{Authorization:'Bearer '+env.INBOX_KEY}});
+const activity=await run('activity');
+console.log(JSON.stringify({receipt,items:(await inbox.json()).items,at:(await activity.json()).at}));
+"""
+
+
+def check_receipt(page):
+    import subprocess
+    attempts = []
+    def submit(route):
+        req = route.request
+        assert req.method == 'POST' and req.headers['content-type'] == 'application/json'
+        attempts.append(req.post_data)
+        result = json.loads(subprocess.check_output(
+            ['node', '--input-type=module', '-e', INTAKE], cwd=Path(__file__).resolve().parents[1],
+            input=json.dumps(attempts), text=True, timeout=5))
+        item, = result['items']
+        assert result['at'] and item['pair'] == 'EN-FR' and item['plan'] == 'Starter'
+        assert item['id'] == result['receipt']['ref'] == json.loads(attempts[0])['ref']
+        if len(attempts) == 1:
+            route.abort('failed')
+        else:
+            route.fulfill(json=result['receipt'])
+    page.route('**/api/sample', submit)
+    page.select_option('select[name=pair]', 'EN-FR')
+    page.select_option('select[name=plan]', 'Starter')
+    page.click('form button')
+    expect(page.locator('#result')).to_contain_text('No receipt confirmed')
+    expect(page.locator('#reference')).to_be_hidden()
+    page.click('form button')
+    expect(page.locator('#reference')).to_be_visible()
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    ref = json.loads(attempts[0])['ref']
+    expect(page.locator('#referenceCode')).to_have_value(ref)
+    # Capture the clipboard argument without changing the host clipboard.
+    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.copied=v}}})")
+    page.click('#copyReference')
+    expect(page.locator('#copyStatus')).to_have_text('Reference copied.')
+    assert page.evaluate('window.copied') == ref
+    print('Sample retry, single Worker inbox record, activity and copy PASS', page.viewport_size['width'])
+
+
 def exercise(browser, url, width, output):
     users = {u:secrets.token_urlsafe(34) for u in ('alpha','beta')}
     os.environ['PILOT_USERS'] = json.dumps(users)
@@ -23,6 +90,7 @@ def exercise(browser, url, width, output):
         layout('pilot')
         p.get_by_role('link',name='Get a free sample').click()
         expect(p.locator('#request')).to_be_in_viewport()
+        check_receipt(p)
         p.goto(url+'/#radar')
         p.click('#examples')
         expect(p.locator('#board details').first).to_be_visible()
