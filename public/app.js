@@ -3,6 +3,28 @@ const i18n = (() => {
 // Non-DOM consumers use the original English messages.
 if(!document.createTreeWalker)return {set:(e,value)=>e.textContent=value,placeholder:()=> 'Unknown'};
 const ru = {
+  'Source':'Источник',
+  'TED + my documents':'TED и мои документы',
+  'Sample bids':'Учебные примеры',
+  'Bid status':'Статус тендера',
+  'Language pair in my profile':'Языковая пара из профиля',
+  'First seen today in TED':'Впервые найдено сегодня в TED',
+  'Reset filters':'Сбросить фильтры',
+  'Results':'Найдено',
+  'How estimates work':'Как считаем',
+  'For review':'К рассмотрению',
+  'At target or above':'Маржа не ниже цели',
+  'Check terms':'Уточнить условия',
+  'Below target or loss':'Ниже цели или убыток',
+  'All':'Все',
+  'Open online version ↗':'Открыть онлайн-версию ↗',
+  'Offline view. TED updates are available online.':'Статическая версия. Обновление TED доступно онлайн.',
+  'No matches. Change the filters or search.':'Ничего не найдено. Измените условия или поисковый запрос.',
+  'No notices in this source.':'В этом источнике пока нет тендеров.',
+  'Try examples':'Открыть примеры',
+  'Last checked':'Проверено',
+  'No guaranteed volume.':'Нет гарантированного объёма.',
+
   'Send the full text of all selected documents to OpenAI for this review only.':'Отправить полный текст всех выбранных документов в OpenAI только для этого разбора.',
   'Server rules':'Правила сервера','Rules + OpenAI':'Правила + OpenAI',
   'AI extraction unavailable. Showing local matches only.':'OpenAI недоступен. Показаны результаты проверки по правилам.',
@@ -23,7 +45,7 @@ const ru = {
   "Refresh TED": "Обновить TED",
   "Potential matches": "Могут подойти",
   "Language matches": "Совпадают языки",
-  "Meets target": "Маржа достигнута",
+  "Meets target": "Маржа не ниже цели",
   "Missing terms": "Не хватает данных",
   "Excluded": "Исключены",
   "My documents": "Мои документы",
@@ -109,7 +131,7 @@ Object.assign(ru,{
 "Open UNGM notice":"Открыть в UNGM","Open TED notice":"Открыть в TED","Your quote (€)":"Ваша цена (€)","Client pays on day":"День оплаты заказчиком","Check input values":"Проверьте значения","Quote":"Цена","Break-even":"Порог окупаемости","Target quote":"Целевая цена","Profit":"Прибыль","Open bid review":"Разобрать заявку","Save estimate":"Сохранить расчёт","Remove from radar":"Удалить из списка","Reset terms":"Сбросить условия","Save to radar":"Сохранить в тендерах",
 "No results here. Choose All notices to inspect exclusions or edit the agency profile.":"Ничего не найдено. Выберите «Все тендеры», чтобы проверить причины исключения, или измените профиль бюро.",
 "Checking TED for translation and interpreting notices…":"Ищем тендеры на письменный и устный перевод в TED…",
-"Open the hosted radar for TED refreshes":"Открыть сайт для обновления TED","Storage unavailable. Changes last until reload.":"Хранилище недоступно. Изменения пропадут при перезагрузке.",
+"Storage unavailable. Changes last until reload.":"Хранилище недоступно. Изменения пропадут при перезагрузке.",
 "TED metadata. Confirm lot, time zone, languages, volumes and eligibility in the original notice.":"Данные TED. Сверьте лот, часовой пояс, языки, объём и условия участия с оригиналом.",
 "Local":"В браузере","My document":"Мой документ","Imported tender":"Загруженный тендер","Radar":"Тендеры","Browser rules":"Проверка в браузере","Translation tender":"Тендер на перевод","Tender review":"Разбор тендера","Technical manual · EN to DE":"Техническая инструкция · EN → DE",
 "Review":"Проверить","No bid":"Не участвовать","Renegotiate":"Обсудить условия","Reprice":"Пересчитать цену","Review funding":"Проверить финансирование","Review eligibility":"Проверить допуск",
@@ -534,7 +556,7 @@ async function initialize(){
   render(example);
   window.workspace=startRadar();
   calculate();
-  el('new').disabled=el('history').disabled=el('profile').disabled=false;
+  el('createBid').disabled=el('new').disabled=el('history').disabled=el('profile').disabled=false;
 }
 
 function languagePairs(text){

@@ -220,3 +220,38 @@ dialog::backdrop{background:#0b282573}
 }
 @media(prefers-reduced-motion:no-preference){.tabs a,button:not(#languages button),#board summary{transition:background-color .14s ease-out}}
 .resources a:hover{color:#004a3d}
+
+.desk{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px}
+.controls,.controls label,.refine,.refine label,.sync,.action,#board .body a{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.controls label{margin:0;font-weight:600}
+.controls select,.controls input#search{margin:0;min-height:44px;background:#f7faf8;min-width:0}
+.controls input#search{flex:1 1 270px}
+#totals{display:flex;flex-wrap:wrap;gap:6px;border:0;border-radius:0;overflow:visible}
+#totals button{flex:auto;display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;font-size:.86rem;border-color:transparent;background:#eef4f0}
+#totals button:hover{border-color:var(--accent)}
+#totals button[aria-pressed=true]{background:#103e36;color:white}
+#totals button b{font:inherit;color:inherit;opacity:.86}
+.refine{gap:8px 22px}
+.refine label{cursor:pointer;min-height:38px;margin:0;flex-wrap:nowrap}
+.refine input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
+#clear{margin-left:auto}
+.sync{justify-content:space-between;margin:10px 0 22px}
+#feed{margin:0;color:var(--muted);font-size:.84rem;flex:1 1 220px}
+.action,#board .body a,.resources a{display:inline-flex;text-decoration:none;background:white;border:1px solid #9dbbae;color:#005341;font-size:.9rem;font-weight:600;padding:9px 14px;border-radius:8px}
+.action:hover,#board .body a:hover,.resources a:hover{background:#e1f1e8}
+.resultsBar{align-items:baseline;margin-block:12px}
+.resultsBar details{max-width:65ch}
+.resultsBar summary{color:var(--accent);font-weight:600}
+.resultsBar b{font-variant-numeric:tabular-nums}
+#board:has(>p:only-of-type):not(:has(details)){padding:24px;text-align:center;background:white;border:1px dashed #9dbbae;border-radius:12px}
+@media(max-width:760px){
+ .desk{padding:12px;gap:12px}
+ #totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #totals button{padding:6px;font-size:.8rem;overflow-wrap:anywhere;line-height:1.25}
+ .controls label{width:100%;flex-wrap:nowrap}
+ .controls select{flex:1;width:0}
+ .refine{gap:4px 12px}
+ .refine label{font-size:.84rem}
+ .sync{margin-bottom:16px}
+ .resources a{margin-block:4px}
+}

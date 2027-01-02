@@ -106,9 +106,6 @@ function startRadar(){
     const today=dayKey();
     seen=Object.fromEntries(live.rows.map(n=>[n.id,seen[n.id]||today]));
     save('seen',seen);
-    const count=live.rows.filter(n=>seen[n.id]===today&&assess(n,profile,estimates[n.id]).group!=='blocked').length;
-    const opt=$('filter').querySelector('[value=today]');
-    if(opt)i18n.set(opt,'New today · '+count);
   }
   if(!Array.isArray(imports))imports=[];
   imports=imports.filter(n=>typeof n?.id==='string'&&n.id.startsWith('import-')&&n.review?.fields);
@@ -119,7 +116,30 @@ function startRadar(){
     if(key==='cash'&&!validNumber(profile.cash,...limits.cash))profile.cash=null;
     else if(limits[key]?!validNumber(profile[key],...limits[key]):typeof profile[key]!=='string')profile[key]=defaults[key];
   }
+  const offline=location.hostname.endsWith('github.io') || location.protocol==='file:';
   if(location.search==='?mine=1')$('filter').value='mine';
+  else if(offline&&!imports.length)$('filter').value='archive';
+  let status=$('filter').value==='all'?'eligible':'all';
+  const choices=[['eligible','For review'],['good','At target or above'],['missing','Check terms'],['bad','Below target or loss'],['blocked','Excluded'],['all','All']];
+  const buttons=choices.map(([value,label])=>{
+    const button=add($('totals'),'button',label);
+    button.dataset.status=value;
+    const count=add(button,'b','');
+    button.onclick=()=>{status=value;redraw()};
+    return {button,count,value};
+  });
+  function reset(){
+    status=$('filter').value==='all'?'eligible':'all';
+    $('today').checked=$('exact').checked=false;
+    $('search').value='';
+  }
+  function changeSource(){
+    demo=$('filter').value==='demo';
+    reset();draw();
+  }
+  $('createBid').onclick=()=>{location.hash='review';$('new').click()};
+  $('clear').onclick=()=>{reset();redraw();$('search').focus()};
+  $('exact').onchange=$('today').onchange=redraw;
   const form=$('form');
   $('profile').onclick=()=>{
     for(const [key,value] of Object.keys(defaults).map(k=>[k,profile[k]]))form.elements.namedItem(key).value=value;
@@ -132,10 +152,9 @@ function startRadar(){
     next.name=next.name.trim()||'My agency';
     next.pairs=next.pairs.toUpperCase();
     for(const key of ['rate','sell','fixed','target','capacity','cash','pay'])next[key]=next[key]===''?null:Number(next[key]);
-    profile=next;save('profile',profile);applyProfile();calculate();$('settings').close();$('filter').value='eligible';$('search').value='';draw();
+    profile=next;save('profile',profile);applyProfile();calculate();$('settings').close();redraw();
   };
-  $('examples').onclick=()=>{demo=!demo;i18n.set($('examples'),demo?'Back to notices':'Try sample bids');$('filter').value='eligible';$('search').value='';draw()};
-  $('filter').onchange=draw;$('search').oninput=draw;
+  $('filter').onchange=changeSource;$('search').oninput=redraw;
   let drawnAt=0;
   function draw(){
     drawnAt=Date.now();
@@ -146,19 +165,27 @@ function startRadar(){
     const source=demo?examples(profile):filter==='archive'?notices:filter==='cached'?live.rows:
       filter==='mine'?imports:[...imports.filter(n=>n.buyer!=='Fictional example'),...(fresh?live.rows:[])];
     const rows=source.map(n=>({n,a:assess(n,profile,estimates[n.id])}));
-    if(filter==='archive'||filter==='cached')i18n.set($('basis'),filter==='archive'?'UNGM archive · 31 Dec 2026':'Cached TED · '+(live.at||'Unknown'));
     rows.sort((x,y)=>x.a.priority-y.a.priority||Number(y.a.exact)-Number(x.a.exact)||(y.a.profit||0)-(x.a.profit||0)||String(x.n.day).localeCompare(String(y.n.day)));
-    const totals=$('totals');totals.replaceChildren();
-    for(const [label,count] of [['Potential matches',rows.filter(r=>r.a.group!=='blocked').length],['Meets target','good'],['Missing terms','missing'],['Excluded','blocked']]){
-      const cell=add(totals,'div',label);cell.prepend(Object.assign(document.createElement('b'),{textContent:typeof count==='number'?count:rows.filter(r=>r.a.group===count).length}));
+    const todayAllowed=filter==='all'&&fresh;
+    $('todayLabel').hidden=!todayAllowed;
+    $('refresh').parentElement.hidden=filter!=='all'&&!offline;
+    if(!todayAllowed)$('today').checked=false;
+    const query=$('search').value.trim().toLowerCase();
+    const filtered=rows.filter(({n,a})=>
+      (!$('exact').checked||a.exact)&&
+      (!$('today').checked||seen[n.id]===dayKey())&&
+      [n.title,n.country,n.buyer,n.pairs].join(' ').toLowerCase().includes(query));
+    const matches=(a,value)=>value==='all'||(value==='eligible'?a.group!=='blocked':a.group===value);
+    for(const {button,count,value} of buttons){
+      count.textContent=filtered.filter(r=>matches(r.a,value)).length;
+      button.setAttribute('aria-pressed',String(status===value));
     }
     const board=$('board');
     board.replaceChildren();
     if(demo)add(board,'p','Fictional examples · 80,000 words each. Costs come from your profile.');
     let shown=0;
-    for(const {n,a} of rows){
-      if(!['all','archive','cached'].includes(filter) && !(filter==='today'?fresh&&!demo&&seen[n.id]===dayKey()&&a.group!=='blocked':filter==='mine'?n.id.startsWith('import-'):filter==='eligible'?a.group!=='blocked':filter==='exact'?a.exact&&a.group!=='blocked':filter===a.group))continue;
-      if(![n.title,n.country,n.buyer,n.pairs].join(' ').toLowerCase().includes($('search').value.trim().toLowerCase()))continue;
+    for(const {n,a} of filtered){
+      if(!matches(a,status))continue;
       shown++;
       const detail=add(board,'details',''),summary=add(detail,'summary','');
        detail.dataset.notice=n.id;const main=add(summary,'div','');
@@ -223,9 +250,11 @@ function startRadar(){
       };
       add(body,'button','Reset terms').onclick=()=>{delete estimates[n.id];save('quotes',estimates);draw()};
     }
+    $('found').textContent=shown;
     if(!shown){
-      add(board,'p','No active results. Check filters, import a tender or try sample bids.');
-      add(board,'button','New tender','primary').onclick=()=>{location.hash='review';$('new').click()};
+      add(board,'p',rows.length?'No matches. Change the filters or search.':'No notices in this source.');
+      if(rows.length)add(board,'button','All notices').onclick=()=>{reset();status='all';draw()};
+      else add(board,'button','Try examples').onclick=()=>{$('filter').value='demo';changeSource()};
     }
   }
   function redraw(){
@@ -243,7 +272,7 @@ function startRadar(){
     lastCheck=Date.now();
     $('refresh').disabled=true;
     i18n.set($('feed'),'Checking TED for translation and interpreting notices…');
-    const info='UNGM archive · 31 Dec 2026 · ';
+    const info='';
     try{
       const response=await fetch('/api/tenders',{signal:AbortSignal.timeout(22000)});
       if(!response.ok)throw Error((await response.json()).error);
@@ -251,7 +280,7 @@ function startRadar(){
       if(!Array.isArray(data.rows)||!data.rows.every(n=>/^\d+-\d{4}$/.test(n?.id))||!Number.isFinite(Date.parse(data.at)))throw Error();
       fresh=!data.stale&&Math.abs(Date.now()-Date.parse(data.at))<900000;
       live=data;save('feed',live);
-      i18n.set($('feed'),info+(fresh?'TED':'Cached TED')+' ('+live.rows.length+') · '+new Date(live.at).toISOString());
+      i18n.set($('feed'),info+(fresh?'TED':'Cached TED')+' ('+live.rows.length+') · '+new Date(live.at).toISOString().slice(0,16).replace('T',' ')+' UTC');
       if(!demo)redraw();
     }catch(error){
       fresh=false;
@@ -340,9 +369,8 @@ function startRadar(){
     estimates[n.id]=values;
     save('quotes',estimates);
     demo=n.id.startsWith('demo');
-    i18n.set($('examples'),demo?'Back to notices':'Try sample bids');
-    $('filter').value=mine?'mine':notices.includes(n)?'archive':!demo&&!fresh?'cached':'all';
-    $('search').value='';
+    $('filter').value=demo?'demo':mine?'mine':notices.includes(n)?'archive':!fresh?'cached':'all';
+    reset();status='all';
     i18n.set($('pin'),'Save to radar');
     draw();
     location.hash='radar';
@@ -368,10 +396,11 @@ function startRadar(){
       return cutoff!==null&&cutoff>drawnAt&&cutoff<=now;
     }))redraw();
   },30000);
-  if(location.hostname.endsWith('github.io') || location.protocol==='file:'){
+  if(offline){
     $('refresh').hidden=true;
-    i18n.set($('feed'),'UNGM archive · 31 Dec 2026 · ');
-    const hosted=add($('feed'),'a','Open the hosted radar for TED refreshes');
+    i18n.set($('feed'),'Offline view. TED updates are available online.');
+    const hosted=add($('feed').parentElement,'a','Open online version ↗','action');
+    hosted.target='_blank';hosted.rel='noopener noreferrer';
     hosted.href='https://tenderpilot-agency-radar.courteoushymn8.chatgpt.site/';
   }
   $('refresh').onclick=refresh;

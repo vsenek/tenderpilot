@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 ROWS = [
     dict(id="101-2026", title="ECB legal translation", buyer="European Central Bank",
          country="Germany", day="2027-01-13T11:00:00.000Z", deadlineUnverified=False,
-         words=80000, price=12000, note="Public notice test fixture."),
+         pairs="EN-AR", words=80000, price=12000, note="Public notice test fixture."),
     dict(id="102-2026", title="Ambiguous lot test fixture", buyer="Example buyer",
          country="Germany", day="2027-01-13", deadlineUnverified=True, words=80000,
          price=12000, note="Test fixture without an exact cutoff."),
@@ -77,24 +77,34 @@ class BrowserCheck(unittest.TestCase):
                         status=200, content_type="application/json",
                         body=json.dumps({"rows": ROWS, "at": BEFORE.isoformat()})))
                     page.goto(self.url + "/#radar")
-                    page.locator("#filter").select_option("all")
+                    page.locator('[data-status="all"]').click()
                     ecb = page.locator('[data-notice="101-2026"]')
                     unknown = page.locator('[data-notice="102-2026"]')
                     expect(ecb).to_be_visible()
+                    page.check("#today")
+                    page.check("#exact")
+                    expect(page.locator("#found")).to_have_text("1")
+                    expect(ecb).to_be_visible()
+                    page.fill("#search","Ambiguous")
+                    expect(page.locator("#found")).to_have_text("0")
+                    page.click("#clear")
+                    expect(page.locator("#found")).to_have_text("2")
+                    expect(page.locator("#today")).not_to_be_checked()
+                    expect(page.locator("#exact")).not_to_be_checked()
                     expect(ecb.locator("em")).to_have_text("Meets target")
                     expect(ecb).to_contain_text("2027-01-13" " 11:00:00 UTC")
                     expect(unknown.locator("em")).to_have_text("Deadline unverified")
                     expect(unknown).to_contain_text("Confirm exact lot deadline and time zone")
                     layout()
-                    page.locator("#filter").select_option("good")
+                    page.locator('[data-status="good"]').click()
                     expect(unknown).to_have_count(0)
-                    page.locator("#filter").select_option("all")
+                    page.locator('[data-status="all"]').click()
                     page.locator("#languages button[lang=ru]").click()
                     expect(unknown.locator("em")).to_have_text("Срок не подтверждён")
                     expect(unknown).to_contain_text("Сверьте точное время подачи по лоту и часовой пояс")
                     layout()
                     page.reload()
-                    page.locator("#filter").select_option("all")
+                    page.locator('[data-status="all"]').click()
                     expect(page.locator("html")).to_have_attribute("lang", "ru")
                     expect(unknown.locator("em")).to_have_text("Срок не подтверждён")
                     page.clock.set_fixed_time(AFTER)
@@ -105,13 +115,24 @@ class BrowserCheck(unittest.TestCase):
                     page.locator("#languages button[lang=en]").click()
                     expect(ecb.locator("em")).to_have_text("Excluded")
                     expect(ecb).to_contain_text("Deadline passed")
-                    page.locator("#filter").select_option("eligible")
+                    page.locator('[data-status="eligible"]').click()
                     expect(ecb).to_have_count(0)
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width + 1)
                     self.assertEqual(errors, [])
                 finally:
                     context.close()
 
+
+    def test_sample_calculator(self):
+        for width in (360, 1440):
+            with self.browser.new_context(viewport={"width":width,"height":900}) as context:
+                page=context.new_page()
+                page.goto(self.url+"/pilot.html")
+                expect(page.locator("#minimum")).to_have_text("€2,600")
+                page.locator("#volume").press("End")
+                expect(page.locator("#reserve")).to_have_text("€8,750")
+                expect(page.locator("#minimum")).to_have_text("€11,666.67")
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),width+1)
 
     def test_import_history_and_pinning(self):
         docx = io.BytesIO()
